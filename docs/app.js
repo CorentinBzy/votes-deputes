@@ -134,11 +134,26 @@ function lazyList(title, idxs, cls, vote) {
 }
 
 /* ---------- Vues ---------- */
+function nameList(idxs, cls, title) {
+  const groups = new Map();
+  idxs.forEach((i) => { const g = D.deputes[i].groupe; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(i); });
+  const order = [...groups.keys()].sort((x, y) => D.ordreGroupes.indexOf(D.groupes[x].code) - D.ordreGroupes.indexOf(D.groupes[y].code));
+  const body = h("div", { class: "body" });
+  if (!idxs.length) body.append(h("div", { class: "empty-col" }, "Aucun député"));
+  order.forEach((g) => {
+    const list = groups.get(g).sort((x, y) => norm(D.deputes[x].nom).localeCompare(norm(D.deputes[y].nom)));
+    body.append(h("div", { class: "gb" },
+      h("h4", {}, h("i", { class: "dot", style: "background:" + D.groupes[g].couleur }), `${D.groupes[g].code} · ${list.length}`),
+      h("ul", {}, list.map((i) => h("li", {}, h("a", { href: "#d=" + D.deputes[i].id }, full(D.deputes[i])))))));
+  });
+  return h("section", { class: "vcol " + cls }, h("header", {}, h("span", {}, title), h("span", {}, idxs.length)), body);
+}
+
 function viewMesure(s) {
   const ids = { p: [], c: [], a: [] };
   for (let i = 0; i < s.votes.length; i++) { const v = s.votes[i]; if (v !== ".") ids[v].push(i); }
   const sy = s.synthese || {};
-  const card = h("section", { class: "card" },
+  const info = h("div", {},
     h("div", { class: "eyebrow" }, `Scrutin n°${s.numero} · ${fmtDate(s.date)}` + (s.theme ? " · " + s.theme : "") + " · " + KIND[s.kind]),
     h("p", { class: "titre" }, s.titre.charAt(0).toUpperCase() + s.titre.slice(1)),
     h("div", { class: "resume" }, s.resume || autoResume(s),
@@ -147,16 +162,13 @@ function viewMesure(s) {
       h("span", { class: "badge sort" }, s.sort === "adopté" ? "✔ Adopté" : "✘ Rejeté"),
       h("span", { class: "badge pour" }, `Pour : ${sy.pour ?? ids.p.length}`),
       h("span", { class: "badge contre" }, `Contre : ${sy.contre ?? ids.c.length}`),
-      h("span", { class: "badge abstention" }, `Abstention : ${sy.abstentions ?? ids.a.length}`)),
-    hemicycle(s.votes),
-    h("p", { class: "muted small" }, SEATMODE
-      ? "Plan simplifié : un point = un siège, dans l'ordre des numéros de siège (gauche → droite). Blanc = n'a pas voté. Les députés dont le siège n'est pas connu ne sont pas dessinés mais figurent dans les listes."
-      : "Plan simplifié : un point = un siège, classés des groupes de gauche (à gauche) à ceux de droite. Blanc = n'a pas voté."));
-  main.replaceChildren(card,
-    h("section", { class: "card" }, h("h3", {}, "Qui a voté quoi ?"),
-      lazyList("Ont voté pour", ids.p, "pour", "p"),
-      lazyList("Ont voté contre", ids.c, "contre", "c"),
-      lazyList("Se sont abstenus", ids.a, "abstention", "a")));
+      h("span", { class: "badge abstention" }, `Abstention : ${sy.abstentions ?? ids.a.length}`)));
+  const hemi = h("div", { class: "hemi-box" }, hemicycle(s.votes),
+    h("p", {}, SEATMODE ? "Vue d'ensemble : un point = un siège (gauche → droite). Blanc = n'a pas voté." : "Vue d'ensemble : un point = un député, groupes de gauche à droite. Blanc = n'a pas voté."));
+  main.replaceChildren(
+    h("section", { class: "card head" }, info, hemi),
+    h("div", { class: "vcols" },
+      nameList(ids.p, "pour", "Pour"), nameList(ids.c, "contre", "Contre"), nameList(ids.a, "abstention", "Abstention")));
 }
 
 function voteRow(s, v, showSummary = true) {
