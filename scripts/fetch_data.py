@@ -22,10 +22,21 @@ urls = {
         if L == "16" else
         f"{base}/{L}/amo/deputes_actifs_mandats_actifs_organes_divises/AMO40_deputes_actifs_mandats_actifs_organes_divises.json.zip"),
 }
-for dest, url in urls.items():
+# Source complémentaire (facultative) : tous les acteurs de la législature, anciens députés compris,
+# pour retrouver le nom de ceux qui ont quitté l'Assemblée en cours de mandat.
+optional = {
+    "data/acteurs2": f"{base}/{L}/amo/deputes_senateurs_ministres_legislature/AMO20_dep_sen_min_tous_mandats_et_organes.json.zip",
+}
+for dest, url in list(urls.items()) + list(optional.items()):
     print("Téléchargement", url)
-    req = urllib.request.Request(url, headers={"User-Agent": "votes-deputes/1.0"})
-    data = urllib.request.urlopen(req, timeout=300).read()
-    os.makedirs(dest, exist_ok=True)
-    zipfile.ZipFile(io.BytesIO(data)).extractall(dest)
-    print("  ->", dest)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "votes-deputes/1.0"})
+        data = urllib.request.urlopen(req, timeout=300).read()
+        os.makedirs(dest, exist_ok=True)
+        zipfile.ZipFile(io.BytesIO(data)).extractall(dest)
+        print("  ->", dest)
+    except Exception as e:
+        if dest in optional:
+            print("  (source facultative indisponible, ignorée :", e, ")")
+        else:
+            raise

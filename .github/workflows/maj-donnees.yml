@@ -35,7 +35,7 @@ jobs:
       - name: Reconstruire data.json et l'Excel
         run: |
           python scripts/build_data.py \
-            --scrutins data/scrutins --acteurs data/acteurs \
+            --scrutins data/scrutins --acteurs data/acteurs data/acteurs2 \
             --liste-csv liste_deputes_excel.csv \
             --out docs --xlsx votes_deputes.xlsx
 

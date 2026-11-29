@@ -172,7 +172,7 @@ def code_groupe(abrev, libelle):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scrutins", required=True)
-    ap.add_argument("--acteurs")
+    ap.add_argument("--acteurs", nargs="+", help="un ou plusieurs dossiers AMO ; le premier a priorité, les dossiers absents sont ignorés")
     ap.add_argument("--out", default="docs")
     ap.add_argument("--xlsx", default="votes_deputes.xlsx")
     ap.add_argument("--resumes", default=os.path.join(HERE, "..", "data", "resumes.json"))
@@ -202,7 +202,15 @@ def main():
             liste["PA" + r["identifiant"].strip()] = r
         print(f"liste CSV: {len(liste)} députés")
     if args.acteurs:
-        acteurs, organes = load_acteurs(args.acteurs)
+        for folder in args.acteurs:
+            if not os.path.isdir(folder):
+                print(f"  (dossier ignoré : {folder})")
+                continue
+            a2, o2 = load_acteurs(folder)
+            for k, v in a2.items():
+                acteurs.setdefault(k, v)
+            for k, v in o2.items():
+                organes.setdefault(k, v)
         print(f"acteurs: {len(acteurs)}, organes: {len(organes)}")
 
     # --- groupe de chaque député : celui déclaré dans ses votes (le plus fréquent)
