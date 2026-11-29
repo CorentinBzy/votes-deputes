@@ -1,8 +1,8 @@
 :root{
-  --bg:#1f3a63; --head:#f2f5fa; --headmuted:#b9c7de; --line:#3b5a8a;
-  --panel:#f6f8fc; --panel2:#e6ebf4; --ink:#16233c; --muted:#56637c; --pline:#cfd7e6;
-  --pour:#2f6fde; --contre:#d9483b; --abst:#8a93a1;
-  color-scheme:light;
+  --bg:#0a1d45; --head:#f2f5fa; --headmuted:#a9b8d4; --line:#223f78;
+  --panel:#122c5a; --panel2:#1a3a70; --ink:#eef2f9; --muted:#a9b8d4; --pline:#28477f;
+  --pour:#6d9bf3; --contre:#ef7a6e; --abst:#b4bcc8;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -195,3 +195,14 @@ details.grp{border-color:var(--pline)}
 .vcols.two{grid-template-columns:1fr 1fr}
 .vcols.two .vcol .body{max-height:calc(100vh - 260px)}
 @media (max-width:900px){.vcols.two{grid-template-columns:1fr}}
+
+/* --- Thème foncé : plus de blanc, sauf l'hémicycle --- */
+input[type=search]{background:var(--panel2);color:var(--ink);border-color:var(--pline)}
+input[type=search]::placeholder{color:var(--muted)}
+.filters{border:1px solid var(--pline)}
+.vcol,.card{border:1px solid var(--pline)}
+.logo{background:#06152f;border:1px solid var(--line)}
+.dot.absent{background:#fff}
+.result .pour::before{background:var(--pour)}.result .contre::before{background:var(--contre)}.result .abst::before{background:var(--abst)}
+.slist li button.on{background:var(--panel2);border-left-color:#fff}
+.tabs button[aria-selected=true]{border-bottom-color:#fff}
