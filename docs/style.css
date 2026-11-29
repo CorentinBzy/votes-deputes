@@ -9,7 +9,7 @@
   --ink:#eef2f9;       /* texte principal */
   --muted:#a9b8d4;     /* texte secondaire */
   --line:#28477f;      /* filets et bordures */
-  --pour:#6d9bf3; --contre:#ef7a6e; --abst:#b4bcc8;
+  --pour:#2f7bff; --contre:#ff4a3d; --abst:#8c94a4;
   --hemi-bg:#122c5a;   /* fond de l'hémicycle */
   --seat-none:#ffffff; /* siège : n'a pas voté */
   --seat-gap:#2c4b82;  /* emplacement sans député */
@@ -20,13 +20,13 @@
 }
 [data-theme="clair"]{
   --bg:#e8ecf3; --panel:#f7f9fc; --panel2:#e3e9f3; --ink:#16233c; --muted:#56637c; --line:#cdd6e6;
-  --pour:#2f6fde; --contre:#d9483b; --abst:#8a93a1;
+  --pour:#1f5fe0; --contre:#d92d20; --abst:#7a8494;
   --hemi-bg:#f7f9fc; --seat-none:#ffffff; --seat-stroke:#9aa7bf; --seat-gap:#e3e8f1; --logo-bg:#1f3a63;
   color-scheme:light;
 }
 [data-theme="graphite"]{
   --bg:#17191d; --panel:#21252b; --panel2:#2c3139; --ink:#eceef1; --muted:#9aa3af; --line:#363c46;
-  --pour:#6d9bf3; --contre:#ef7a6e; --abst:#a9b0ba;
+  --pour:#3d85ff; --contre:#ff5244; --abst:#8d95a3;
   --hemi-bg:#21252b; --seat-none:#ffffff; --seat-gap:#343a44; --logo-bg:#0f1114;
   color-scheme:dark;
 }
@@ -85,7 +85,7 @@ input[type=search]::placeholder{color:var(--muted)}
 .dot.absent{background:var(--seat-none)}
 
 /* ===== Vue d'une mesure ===== */
-.head{display:grid;grid-template-columns:1fr 300px;gap:28px;align-items:start;margin-bottom:20px}
+.head{display:grid;grid-template-columns:1fr 360px;gap:28px;align-items:start;margin-bottom:20px}
 .eyebrow{font-size:.8rem;color:var(--muted)}
 .titre{margin:4px 0 10px;font-size:1.35rem;line-height:1.3;font-weight:600}
 .resume{margin:0 0 8px}
@@ -108,10 +108,15 @@ input[type=search]::placeholder{color:var(--muted)}
 .foot{margin:18px 0 0;font-size:.78rem;color:var(--muted)}
 
 /* Hémicycle (complément) */
+.hlegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 2px 0;font-size:.8rem;color:var(--ink)}
+.hlegend span{display:inline-flex;align-items:center;gap:6px}
+.hlegend i{display:inline-block;width:11px;height:11px;border-radius:50%}
+.hlegend .i-pour{background:var(--pour)}.hlegend .i-contre{background:var(--contre)}.hlegend .i-abst{background:var(--abst)}
+.hlegend .i-none{background:var(--seat-none);border:1px solid var(--seat-stroke,transparent)}
 .hemi-box{margin:0}
 .hemi{width:100%;height:auto;display:block;background:var(--hemi-bg);border:1px solid var(--line);border-radius:var(--radius)}
 .hemi circle{stroke:none}
-.hemi circle.empty{fill:var(--seat-gap)}
+.hemi circle.empty{fill:none}
 .hemi circle.absent{fill:var(--seat-none);stroke:var(--seat-stroke);stroke-width:.8}
 .hemi circle.pour{fill:var(--pour)} .hemi circle.contre{fill:var(--contre)} .hemi circle.abstention{fill:var(--abst)}
 .hemi circle.hl{stroke:var(--ink);stroke-width:2.5}

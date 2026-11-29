@@ -70,7 +70,7 @@ function layout(n) {
     }
   });
   pts.sort((a, b) => b.th - a.th || a.r - b.r);
-  const rad = Math.max(4, Math.min(step * 0.4, (Math.PI * Rin) / counts[0] * 0.4));
+  const rad = Math.max(4, Math.min(step * 0.46, (Math.PI * Rin) / counts[0] * 0.46));
   return { pts, rad, W, H: 520 };
 }
 
@@ -155,7 +155,10 @@ function viewMesure(s) {
       h("span", { class: "n pour" }, `Pour ${sy.pour ?? ids.p.length}`),
       h("span", { class: "n contre" }, `Contre ${sy.contre ?? ids.c.length}`),
       h("span", { class: "n abst" }, `Abstention ${sy.abstentions ?? ids.a.length}`)));
-  const head = h("section", { class: "head" }, info, h("div", { class: "hemi-box" }, hemicycle(s.votes)));
+  const head = h("section", { class: "head" }, info, h("div", { class: "hemi-box" }, hemicycle(s.votes),
+    h("div", { class: "hlegend" },
+      h("span", {}, h("i", { class: "i-pour" }), "Pour"), h("span", {}, h("i", { class: "i-contre" }), "Contre"),
+      h("span", {}, h("i", { class: "i-abst" }), "Abstention"), h("span", {}, h("i", { class: "i-none" }), "N'a pas voté"))));
   main.replaceChildren(head,
     h("div", { class: "vcols" },
       nameList(ids.p, "pour", "Pour"), nameList(ids.c, "contre", "Contre"), nameList(ids.a, "abstention", "Abstention")),
