@@ -193,8 +193,8 @@ function viewDepute(i, limit = 15) {
 function viewGroupe(gid, limit = 30) {
   const g = D.groupes[gid];
   const members = D.deputes.map((d, i) => [d, i]).filter(([d]) => d.groupe === gid).map(([, i]) => i);
-  const cols = { p: [], c: [], a: [] };
-  let win = 0, lose = 0;
+  const cols = { v: [], d: [] };
+  let win = 0, lose = 0, abst = 0;
   visible().forEach((s) => {
     const n = { p: 0, c: 0, a: 0 };
     members.forEach((i) => { const v = vt(s, i); if (v) n[v]++; });
@@ -202,14 +202,15 @@ function viewGroupe(gid, limit = 30) {
     if (!tot) return;
     const pos = n.p >= n.c && n.p >= n.a ? "p" : n.c >= n.a ? "c" : "a";
     const adopte = s.sort === "adopté";
-    const res = pos === "a" ? "" : (pos === "p") === adopte ? "victoire" : "défaite";
-    if (res === "victoire") win++; else if (res === "défaite") lose++;
-    cols[pos].push({ s, n, res });
+    if (pos === "a") { abst++; return; }  // abstention : ni victoire ni défaite
+    const res = (pos === "p") === adopte ? "victoire" : "défaite";
+    if (res === "victoire") win++; else lose++;
+    cols[res === "victoire" ? "v" : "d"].push({ s, n, pos });
   });
-  const item = ({ s, n, res }) => h("li", { class: "gi" },
+  const item = ({ s, n, pos }) => h("li", { class: "gi" },
     h("div", { class: "d" }, `${fmtDate(s.date)} · ${s.sort === "adopté" ? "texte adopté" : "texte rejeté"}`),
     h("button", { class: "lk", onclick: () => go("m=" + s.id) }, s.titre.charAt(0).toUpperCase() + s.titre.slice(1)),
-    h("div", { class: "d" }, `${n.p} pour · ${n.c} contre · ${n.a} abstention`, res ? h("span", { class: "vd " + res }, res === "victoire" ? "✔ Victoire" : "✘ Défaite") : null));
+    h("div", { class: "d" }, `${n.p} pour · ${n.c} contre · ${n.a} abstention`, h("span", { class: "vd" }, pos === "p" ? "A voté pour" : "A voté contre")));
   const col = (key, cls, title) => {
     const list = cols[key];
     const ul = h("ul", { class: "gl" }, list.slice(0, limit).map(item));
@@ -224,10 +225,10 @@ function viewGroupe(gid, limit = 30) {
     h("section", { class: "ghead" }, h("div", { class: "eyebrow" }, "Groupe politique"), h("h2", { class: "titre" }, g.nom),
       h("p", { class: "result" }, h("strong", {}, `${g.code}`),
         h("span", { class: "n" }, `${members.length} députés`),
-        h("span", { class: "n" }, `${win} victoires`), h("span", { class: "n" }, `${lose} défaites`),
+        h("span", { class: "n" }, `${win} victoires`), h("span", { class: "n" }, `${lose} défaites`), h("span", { class: "n small" }, `${abst} abstentions (non comptées)`),
         h("span", { class: "n small" }, ALL ? "sur tous les scrutins" : "sur les votes importants")),
-      h("p", { class: "note2" }, "Position du groupe = vote de la majorité de ses membres. Victoire : le groupe a voté pour un texte adopté ou contre un texte rejeté.")),
-    h("div", { class: "vcols" }, col("p", "pour", "A voté pour"), col("c", "contre", "A voté contre"), col("a", "abstention", "S'est abstenu")),
+      h("p", { class: "note2" }, "Position du groupe = vote de la majorité de ses membres. Victoire : le groupe a voté pour un texte adopté ou contre un texte rejeté ; défaite : l'inverse.")),
+    h("div", { class: "vcols two" }, col("v", "pour", "Victoires"), col("d", "contre", "Défaites")),
     memb);
 }
 

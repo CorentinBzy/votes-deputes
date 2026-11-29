@@ -191,3 +191,7 @@ details.grp{border-color:var(--pline)}
 .membres li{break-inside:avoid;font-size:.9rem;padding:1px 0}
 .membres a{color:var(--head);text-decoration:none}
 .membres a:hover{text-decoration:underline}
+
+.vcols.two{grid-template-columns:1fr 1fr}
+.vcols.two .vcol .body{max-height:calc(100vh - 260px)}
+@media (max-width:900px){.vcols.two{grid-template-columns:1fr}}
