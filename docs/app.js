@@ -2,7 +2,7 @@
 (() => {
 const $ = (s) => document.querySelector(s);
 const main = $("#main");
-let D, SEATS = [], SEATMODE = false, MAXSEAT = 0, ALL = false;
+let D, SEATS = [], SEATMODE = false, MAXSEAT = 0, ALL = false, CUR_M = "", CUR_G = "";
 const vt = (s, i) => { const c = s.votes[i]; return c === "." || c === undefined ? undefined : c; };
 function kindOf(s) {
   const t = s.titre.toLowerCase();
@@ -143,7 +143,7 @@ function nameList(idxs, cls, title) {
   order.forEach((g) => {
     const list = groups.get(g).sort((x, y) => norm(D.deputes[x].nom).localeCompare(norm(D.deputes[y].nom)));
     body.append(h("div", { class: "gb" },
-      h("h4", {}, h("i", { class: "dot", style: "background:" + D.groupes[g].couleur }), `${D.groupes[g].code} · ${list.length}`),
+      h("h4", {}, `${D.groupes[g].code} · ${list.length}`),
       h("ul", {}, list.map((i) => h("li", {}, h("a", { href: "#d=" + D.deputes[i].id }, full(D.deputes[i])))))));
   });
   return h("section", { class: "vcol " + cls }, h("header", {}, h("span", {}, title), h("span", {}, idxs.length)), body);
@@ -153,22 +153,19 @@ function viewMesure(s) {
   const ids = { p: [], c: [], a: [] };
   for (let i = 0; i < s.votes.length; i++) { const v = s.votes[i]; if (v !== ".") ids[v].push(i); }
   const sy = s.synthese || {};
-  const info = h("div", {},
+  const head = h("section", { class: "head" },
     h("div", { class: "eyebrow" }, `Scrutin n°${s.numero} · ${fmtDate(s.date)}` + (s.theme ? " · " + s.theme : "") + " · " + KIND[s.kind]),
-    h("p", { class: "titre" }, s.titre.charAt(0).toUpperCase() + s.titre.slice(1)),
-    h("div", { class: "resume" }, s.resume || autoResume(s),
-      h("small", {}, s.resume ? "Explication simplifiée rédigée à partir de l'intitulé officiel ; elle ne remplace pas le texte de la loi." : "Explication générée automatiquement à partir de l'intitulé officiel ; elle ne remplace pas le texte de la loi.")),
-    h("div", { class: "badges" },
-      h("span", { class: "badge sort" }, s.sort === "adopté" ? "✔ Adopté" : "✘ Rejeté"),
-      h("span", { class: "badge pour" }, `Pour : ${sy.pour ?? ids.p.length}`),
-      h("span", { class: "badge contre" }, `Contre : ${sy.contre ?? ids.c.length}`),
-      h("span", { class: "badge abstention" }, `Abstention : ${sy.abstentions ?? ids.a.length}`)));
-  const hemi = h("div", { class: "hemi-box" }, hemicycle(s.votes),
-    h("p", {}, SEATMODE ? "Vue d'ensemble : un point = un siège (gauche → droite). Blanc = n'a pas voté." : "Vue d'ensemble : un point = un député, groupes de gauche à droite. Blanc = n'a pas voté."));
-  main.replaceChildren(
-    h("section", { class: "card head" }, info, hemi),
+    h("h2", { class: "titre" }, s.titre.charAt(0).toUpperCase() + s.titre.slice(1)),
+    h("p", { class: "resume" }, s.resume || autoResume(s)),
+    h("p", { class: "note" }, s.resume ? "Explication simplifiée rédigée à partir de l'intitulé officiel ; elle ne remplace pas le texte de la loi." : "Explication générée automatiquement à partir de l'intitulé officiel ; elle ne remplace pas le texte de la loi."),
+    h("p", { class: "result" }, h("strong", {}, s.sort === "adopté" ? "Adopté" : "Rejeté"),
+      ` — pour ${sy.pour ?? ids.p.length} · contre ${sy.contre ?? ids.c.length} · abstention ${sy.abstentions ?? ids.a.length}`));
+  const hemi = h("section", { class: "hemi-box" }, h("h3", {}, "Vue d'ensemble de l'hémicycle"), hemicycle(s.votes),
+    h("p", {}, SEATMODE ? "Un point = un siège (gauche → droite). Blanc : n'a pas voté." : "Un point = un député, groupes de gauche à droite. Blanc : n'a pas voté."));
+  main.replaceChildren(head,
     h("div", { class: "vcols" },
-      nameList(ids.p, "pour", "Pour"), nameList(ids.c, "contre", "Contre"), nameList(ids.a, "abstention", "Abstention")));
+      nameList(ids.p, "pour", "Pour"), nameList(ids.c, "contre", "Contre"), nameList(ids.a, "abstention", "Abstention")),
+    hemi);
 }
 
 function voteRow(s, v, showSummary = true) {
@@ -245,19 +242,34 @@ function route() {
     const i = D.deputes.findIndex((d) => d.id === v);
     if (i >= 0) { setMode("depute"); return viewDepute(i); }
   } else if (k === "g" && D.groupes[v]) {
-    setMode("groupe"); $("#sel-groupe").value = v; return viewGroupe(v);
+    setMode("groupe"); CUR_G = v; markActive("#list-groupe", v); return viewGroupe(v);
   }
   const s = D.scrutins.find((x) => x.id === v) || visible()[0];
-  setMode("mesure"); $("#sel-mesure").value = s.id; viewMesure(s);
+  setMode("mesure"); CUR_M = s.id; markActive("#list-mesure", s.id); viewMesure(s);
+}
+
+function markActive(sel, id) {
+  document.querySelectorAll(sel + " button").forEach((b) => {
+    const on = b.dataset.id === id;
+    b.classList.toggle("on", on);
+    if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+  });
+  const el = document.querySelector(sel + " button.on");
+  if (el) el.scrollIntoView({ block: "nearest" });
 }
 
 function fillMesures(q) {
-  const sel = $("#sel-mesure"), cur = sel.value;
   const nq = norm(q);
   const found = (nq ? D.scrutins : visible()).filter((s) => !nq || norm(s.titre).includes(nq));
-  sel.replaceChildren(...found.slice(0, 300).map((s) => h("option", { value: s.id }, `${s.date} · n°${s.numero} · ${s.titre.slice(0, 80)}`)));
-  if (found.length > 300) sel.append(h("option", { disabled: true }, `… ${found.length - 300} autres : affinez avec le mot-clé`));
-  if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+  const ul = $("#list-mesure");
+  ul.replaceChildren(...found.slice(0, 300).map((s) => h("li", {},
+    h("button", { "data-id": s.id, onclick: () => go("m=" + s.id) },
+      h("span", { class: "d" }, `${fmtDate(s.date)} · n°${s.numero}`),
+      h("span", { class: "t" }, s.titre.charAt(0).toUpperCase() + s.titre.slice(1)),
+      h("span", { class: "r" }, (s.sort === "adopté" ? "Adopté" : "Rejeté") + (s.synthese ? ` · ${s.synthese.pour} pour, ${s.synthese.contre} contre` : ""))))));
+  if (found.length > 300) ul.append(h("li", { class: "more" }, `… ${found.length - 300} autres : affinez avec le mot-clé`));
+  if (!found.length) ul.append(h("li", { class: "more" }, "Aucun résultat"));
+  markActive("#list-mesure", CUR_M);
 }
 
 async function init() {
@@ -273,14 +285,13 @@ async function init() {
   if (warn.length) { const b = $("#banner"); b.textContent = warn.join(" "); b.hidden = false; }
 
   fillMesures("");
-  $("#sel-mesure").addEventListener("change", (e) => go("m=" + e.target.value));
   $("#q-mesure").addEventListener("input", (e) => fillMesures(e.target.value));
 
   $("#all").addEventListener("change", (e) => { ALL = e.target.checked; fillMesures($("#q-mesure").value); route(); });
-  $("#sel-groupe").replaceChildren(...Object.entries(D.groupes)
-    .sort(([, a], [, b]) => D.ordreGroupes.indexOf(a.code) - D.ordreGroupes.indexOf(b.code))
-    .map(([id, g]) => h("option", { value: id }, g.nom)));
-  $("#sel-groupe").addEventListener("change", (e) => go("g=" + e.target.value));
+  const gids = Object.entries(D.groupes).sort(([, a], [, b]) => D.ordreGroupes.indexOf(a.code) - D.ordreGroupes.indexOf(b.code)).map(([id]) => id);
+  CUR_G = gids[0];
+  $("#list-groupe").replaceChildren(...gids.map((id) => h("li", {},
+    h("button", { "data-id": id, onclick: () => go("g=" + id) }, h("span", { class: "t" }, D.groupes[id].nom), h("span", { class: "r" }, D.groupes[id].code)))));
 
   $("#q-depute").addEventListener("input", (e) => {
     const q = norm(e.target.value), ul = $("#res-depute");
@@ -292,8 +303,8 @@ async function init() {
 
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
     const m = b.dataset.mode; setMode(m);
-    if (m === "mesure") go("m=" + $("#sel-mesure").value);
-    if (m === "groupe") go("g=" + $("#sel-groupe").value);
+    if (m === "mesure") go("m=" + (CUR_M || visible()[0].id));
+    if (m === "groupe") go("g=" + CUR_G);
     if (m === "depute") { main.replaceChildren(h("section", { class: "card" }, h("p", { class: "muted" }, "Tapez un nom dans le filtre de gauche."))); $("#q-depute").focus(); }
   }));
 

@@ -20,11 +20,11 @@
       <button role="tab" data-mode="depute" aria-selected="false">Député</button>
       <button role="tab" data-mode="groupe" aria-selected="false">Parti</button>
     </div>
+    <label class="chk"><input type="checkbox" id="all"> Inclure les amendements et votes de procédure</label>
     <div id="f-mesure" class="panel">
-      <label for="sel-mesure">Choisir une mesure</label>
-      <select id="sel-mesure"></select>
-      <label for="q-mesure">Filtrer par mot-clé</label>
+      <label for="q-mesure">Rechercher une mesure</label>
       <input id="q-mesure" type="search" placeholder="ex. énergie, budget, censure…">
+      <ul id="list-mesure" class="slist" aria-label="Mesures"></ul>
     </div>
     <div id="f-depute" class="panel" hidden>
       <label for="q-depute">Rechercher un député</label>
@@ -32,10 +32,9 @@
       <ul id="res-depute" class="results"></ul>
     </div>
     <div id="f-groupe" class="panel" hidden>
-      <label for="sel-groupe">Choisir un parti / groupe</label>
-      <select id="sel-groupe"></select>
+      <label>Parti / groupe</label>
+      <ul id="list-groupe" class="slist" aria-label="Groupes politiques"></ul>
     </div>
-    <label class="chk"><input type="checkbox" id="all"> Inclure les amendements et votes de procédure</label>
     <div class="legend" aria-label="Légende">
       <span><i class="dot pour"></i>Pour</span>
       <span><i class="dot contre"></i>Contre</span>
