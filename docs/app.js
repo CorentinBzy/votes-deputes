@@ -274,7 +274,22 @@ function fillMesures(q) {
   markActive("#list-mesure", CUR_M);
 }
 
+const THEMES = [["eysee", "Foncé"], ["graphite", "Graphite"], ["clair", "Clair"]];
+function initTheme() {
+  let cur = "eysee";
+  try { cur = localStorage.getItem("theme") || cur; } catch (e) {}
+  if (!THEMES.some(([k]) => k === cur)) cur = "eysee";
+  const apply = () => {
+    document.documentElement.dataset.theme = cur;
+    $("#theme").textContent = "Thème : " + THEMES.find(([k]) => k === cur)[1];
+    try { localStorage.setItem("theme", cur); } catch (e) {}
+  };
+  $("#theme").addEventListener("click", () => { cur = THEMES[(THEMES.findIndex(([k]) => k === cur) + 1) % THEMES.length][0]; apply(); });
+  apply();
+}
+
 async function init() {
+  initTheme();
   D = await (await fetch("data.json")).json();
   MAXSEAT = Math.max(0, ...D.deputes.map((d) => d.siege || 0));
   SEATMODE = D.deputes.filter((d) => d.siege).length >= D.deputes.length / 2;
