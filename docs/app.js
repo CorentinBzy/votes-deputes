@@ -190,38 +190,45 @@ function viewDepute(i, limit = 15) {
     h("section", { class: "card" }, h("h3", {}, "Derniers votes"), list, more));
 }
 
-function viewGroupe(gid, limit = 10) {
+function viewGroupe(gid, limit = 30) {
   const g = D.groupes[gid];
   const members = D.deputes.map((d, i) => [d, i]).filter(([d]) => d.groupe === gid).map(([, i]) => i);
-  const list = h("ul", { class: "vl" });
-  const VIS = visible();
-  VIS.slice(0, limit).forEach((s) => {
-    const c = { p: 0, c: 0, a: 0 };
-    members.forEach((i) => { const v = vt(s, i); if (v) c[v]++; });
-    const tot = members.length || 1;
-    const li = voteRow(s, null);
-    li.firstChild.replaceWith(h("span", { class: "chip", style: "background:" + g.couleur }, g.code));
-    li.append(h("div", { class: "small", style: "margin-top:4px" },
-      `${c.p} pour · ${c.c} contre · ${c.a} abstention · ${members.length - c.p - c.c - c.a} sans vote`),
-      h("div", { class: "bar", "aria-hidden": "true" },
-        h("i", { style: `width:${(c.p / tot) * 100}%;background:var(--pour)` }),
-        h("i", { style: `width:${(c.c / tot) * 100}%;background:var(--contre)` }),
-        h("i", { style: `width:${(c.a / tot) * 100}%;background:var(--abst)` })));
-    list.append(li);
+  const cols = { p: [], c: [], a: [] };
+  let win = 0, lose = 0;
+  visible().forEach((s) => {
+    const n = { p: 0, c: 0, a: 0 };
+    members.forEach((i) => { const v = vt(s, i); if (v) n[v]++; });
+    const tot = n.p + n.c + n.a;
+    if (!tot) return;
+    const pos = n.p >= n.c && n.p >= n.a ? "p" : n.c >= n.a ? "c" : "a";
+    const adopte = s.sort === "adopté";
+    const res = pos === "a" ? "" : (pos === "p") === adopte ? "victoire" : "défaite";
+    if (res === "victoire") win++; else if (res === "défaite") lose++;
+    cols[pos].push({ s, n, res });
   });
-  const more = VIS.length > limit ? h("button", { class: "lk", onclick: () => viewGroupe(gid, limit + 20) }, "Voir plus de scrutins") : null;
-  const hl = h("details", { class: "grp" }, h("summary", {}, "Membres du groupe", h("span", { class: "count" }, members.length)));
-  let built = false;
-  hl.addEventListener("toggle", () => {
-    if (!hl.open || built) return; built = true;
-    hl.append(h("div", { class: "grid" }, members.map((i) => depCard(i))));
-  });
+  const item = ({ s, n, res }) => h("li", { class: "gi" },
+    h("div", { class: "d" }, `${fmtDate(s.date)} · ${s.sort === "adopté" ? "texte adopté" : "texte rejeté"}`),
+    h("button", { class: "lk", onclick: () => go("m=" + s.id) }, s.titre.charAt(0).toUpperCase() + s.titre.slice(1)),
+    h("div", { class: "d" }, `${n.p} pour · ${n.c} contre · ${n.a} abstention`, res ? h("span", { class: "vd " + res }, res === "victoire" ? "✔ Victoire" : "✘ Défaite") : null));
+  const col = (key, cls, title) => {
+    const list = cols[key];
+    const ul = h("ul", { class: "gl" }, list.slice(0, limit).map(item));
+    const more = list.length > limit ? h("button", { class: "lk more", onclick: () => viewGroupe(gid, limit + 30) }, `Voir plus (${list.length - limit})`) : null;
+    return h("section", { class: "vcol " + cls }, h("header", {}, h("span", {}, title), h("span", {}, list.length)),
+      h("div", { class: "body" }, list.length ? ul : h("div", { class: "empty-col" }, "Aucun vote"), more));
+  };
+  const memb = h("section", { class: "membres" }, h("h3", {}, `Membres du groupe (${members.length})`),
+    h("ul", {}, members.slice().sort((x, y) => norm(D.deputes[x].nom).localeCompare(norm(D.deputes[y].nom)))
+      .map((i) => h("li", {}, h("a", { href: "#d=" + D.deputes[i].id }, full(D.deputes[i]))))));
   main.replaceChildren(
-    h("section", { class: "card" },
-      h("h2", {}, h("i", { class: "dot", style: "background:" + g.couleur }), g.nom),
-      h("div", { class: "muted small" }, `${members.length} député(e)s dans les données chargées` + (g.verifie ? "" : " · nom du groupe déduit (voir bandeau)"))),
-    h("section", { class: "card" }, h("h3", {}, "Derniers votes du groupe"), list, more),
-    h("section", { class: "card" }, hl));
+    h("section", { class: "ghead" }, h("div", { class: "eyebrow" }, "Groupe politique"), h("h2", { class: "titre" }, g.nom),
+      h("p", { class: "result" }, h("strong", {}, `${g.code}`),
+        h("span", { class: "n" }, `${members.length} députés`),
+        h("span", { class: "n" }, `${win} victoires`), h("span", { class: "n" }, `${lose} défaites`),
+        h("span", { class: "n small" }, ALL ? "sur tous les scrutins" : "sur les votes importants")),
+      h("p", { class: "note2" }, "Position du groupe = vote de la majorité de ses membres. Victoire : le groupe a voté pour un texte adopté ou contre un texte rejeté.")),
+    h("div", { class: "vcols" }, col("p", "pour", "A voté pour"), col("c", "contre", "A voté contre"), col("a", "abstention", "S'est abstenu")),
+    memb);
 }
 
 /* ---------- Navigation & filtres ---------- */

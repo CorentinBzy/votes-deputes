@@ -227,6 +227,17 @@ def main():
             code = ID_VERS_CODE_16.get(gid, "NI")
             nom, col = GROUPES_DEFAUT[code]
             groupes_meta[gid] = {"code": code, "nom": nom, "couleur": col, "verifie": False}
+    # Un même groupe peut exister sous plusieurs identifiants (ancien/nouveau) : on fusionne par code.
+    eff = defaultdict(int)
+    for g in groupe_depute.values():
+        eff[g] += 1
+    canon = {}
+    for gid, m in groupes_meta.items():
+        same = [x for x, mm in groupes_meta.items() if mm["code"] == m["code"]]
+        canon[gid] = max(same, key=lambda x: eff[x])
+    groupe_depute = {r: canon.get(g, g) for r, g in groupe_depute.items()}
+    used = set(groupe_depute.values())
+    groupes_meta = {gid: m for gid, m in groupes_meta.items() if gid in used}
     rang = lambda gid: ORDRE.index(groupes_meta[gid]["code"]) if groupes_meta[gid]["code"] in ORDRE else 99
 
     # --- députés
