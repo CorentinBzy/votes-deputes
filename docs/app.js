@@ -16,21 +16,15 @@ function kindOf(s) {
 const important = (s) => s.kind === "ensemble" || s.kind === "motion" || s.kind === "autre" || s.type === "SPS" || s.type === "MOC";
 const visible = () => D.scrutins.filter((s) => ALL || important(s));
 function autoResume(s) {
-  const t = s.titre.replace(/\.$/, "");
-  const txt = (t.match(/((?:projet|proposition) de (?:loi|résolution)[^()]*?)(?: \(|$)/) || [])[1];
-  const auteur = (t.match(/\bde (M\.|Mme) ([^,]+?)(?: et | à | après | avant | au | aux | sur |,|$)/) || [])[2];
+  const auteur = (s.titre.match(/\bde (M\.|Mme) ([^,]+?)(?: et | à | après | avant | au | aux | sur |,|$)/) || [])[2];
   const issue = s.sort === "adopté" ? "adopté" : "rejeté";
-  const ctx = txt ? ` Texte concerné : « ${txt.trim()} ».` : "";
-  const AMD = "Un amendement est une proposition de modification d'un texte de loi en cours d'examen.";
   switch (s.kind) {
-    case "amendement": return `${AMD}${auteur ? " Celui-ci a été déposé par " + auteur + "." : ""}${ctx} Il a été ${issue}.`;
-    case "article": return `Vote sur un article du texte, c'est-à-dire sur une partie précise de la loi.${ctx} Il a été ${issue}.`;
-    case "ensemble": return /résolution/.test(t)
-      ? `Vote final sur une proposition de résolution : une prise de position de l'Assemblée, sans valeur de loi.${ctx} Elle a été ${issue}.`
-      : `Vote final sur l'ensemble du texte.${ctx} Le texte a été ${issue}. ${s.sort === "adopté" ? "Un texte adopté continue son parcours (Sénat, promulgation…)." : ""}`;
-    case "motion": return "Une motion de censure est un vote qui peut faire tomber le gouvernement. Elle ne passe que si au moins 289 députés (majorité absolue) la votent. Elle a été " + issue + ".";
-    case "procedure": return `Vote sur une question de procédure (organisation du débat).${ctx} Il a été ${issue}.`;
-    default: return `Vote ${issue}.${ctx}`;
+    case "amendement": return `Proposition de modification du texte${auteur ? ", déposée par " + auteur : ""}. Elle a été ${issue === "adopté" ? "adoptée" : "rejetée"}.`;
+    case "article": return `Vote sur un article du texte. Il a été ${issue}.`;
+    case "ensemble": return /résolution/.test(s.titre) ? `Vote final sur une prise de position de l'Assemblée, sans valeur de loi. Elle a été ${issue === "adopté" ? "adoptée" : "rejetée"}.` : `Vote final sur l'ensemble du texte. Il a été ${issue}.`;
+    case "motion": return `Vote pouvant faire tomber le gouvernement (289 voix nécessaires). Motion ${issue === "adopté" ? "adoptée" : "rejetée"}.`;
+    case "procedure": return `Vote sur l'organisation du débat. Il a été ${issue}.`;
+    default: return `Vote ${issue}.`;
   }
 }
 const KIND = { amendement: "Amendement", article: "Article", ensemble: "Vote sur l'ensemble", motion: "Motion de censure", procedure: "Procédure", autre: "Autre vote" };
@@ -153,19 +147,19 @@ function viewMesure(s) {
   const ids = { p: [], c: [], a: [] };
   for (let i = 0; i < s.votes.length; i++) { const v = s.votes[i]; if (v !== ".") ids[v].push(i); }
   const sy = s.synthese || {};
-  const head = h("section", { class: "head" },
-    h("div", { class: "eyebrow" }, `Scrutin n°${s.numero} · ${fmtDate(s.date)}` + (s.theme ? " · " + s.theme : "") + " · " + KIND[s.kind]),
+  const info = h("div", {},
+    h("div", { class: "eyebrow" }, `${fmtDate(s.date)} · ${KIND[s.kind]} · n°${s.numero}`),
     h("h2", { class: "titre" }, s.titre.charAt(0).toUpperCase() + s.titre.slice(1)),
     h("p", { class: "resume" }, s.resume || autoResume(s)),
-    h("p", { class: "note" }, s.resume ? "Explication simplifiée rédigée à partir de l'intitulé officiel ; elle ne remplace pas le texte de la loi." : "Explication générée automatiquement à partir de l'intitulé officiel ; elle ne remplace pas le texte de la loi."),
     h("p", { class: "result" }, h("strong", {}, s.sort === "adopté" ? "Adopté" : "Rejeté"),
-      ` — pour ${sy.pour ?? ids.p.length} · contre ${sy.contre ?? ids.c.length} · abstention ${sy.abstentions ?? ids.a.length}`));
-  const hemi = h("section", { class: "hemi-box" }, h("h3", {}, "Vue d'ensemble de l'hémicycle"), hemicycle(s.votes),
-    h("p", {}, SEATMODE ? "Un point = un siège (gauche → droite). Blanc : n'a pas voté." : "Un point = un député, groupes de gauche à droite. Blanc : n'a pas voté."));
+      h("span", { class: "n pour" }, `Pour ${sy.pour ?? ids.p.length}`),
+      h("span", { class: "n contre" }, `Contre ${sy.contre ?? ids.c.length}`),
+      h("span", { class: "n abst" }, `Abstention ${sy.abstentions ?? ids.a.length}`)));
+  const head = h("section", { class: "head" }, info, h("div", { class: "hemi-box" }, hemicycle(s.votes)));
   main.replaceChildren(head,
     h("div", { class: "vcols" },
       nameList(ids.p, "pour", "Pour"), nameList(ids.c, "contre", "Contre"), nameList(ids.a, "abstention", "Abstention")),
-    hemi);
+    h("p", { class: "foot" }, "Résumés générés automatiquement à partir des intitulés officiels ; ils ne remplacent pas le texte de la loi. Hémicycle : un point = un siège, blanc = n'a pas voté."));
 }
 
 function voteRow(s, v, showSummary = true) {
@@ -264,9 +258,9 @@ function fillMesures(q) {
   const ul = $("#list-mesure");
   ul.replaceChildren(...found.slice(0, 300).map((s) => h("li", {},
     h("button", { "data-id": s.id, onclick: () => go("m=" + s.id) },
-      h("span", { class: "d" }, `${fmtDate(s.date)} · n°${s.numero}`),
+      h("span", { class: "d" }, `${fmtDate(s.date)} · ${s.sort === "adopté" ? "adopté" : "rejeté"}`),
       h("span", { class: "t" }, s.titre.charAt(0).toUpperCase() + s.titre.slice(1)),
-      h("span", { class: "r" }, (s.sort === "adopté" ? "Adopté" : "Rejeté") + (s.synthese ? ` · ${s.synthese.pour} pour, ${s.synthese.contre} contre` : ""))))));
+      ))));
   if (found.length > 300) ul.append(h("li", { class: "more" }, `… ${found.length - 300} autres : affinez avec le mot-clé`));
   if (!found.length) ul.append(h("li", { class: "more" }, "Aucun résultat"));
   markActive("#list-mesure", CUR_M);
