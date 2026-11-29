@@ -1,0 +1,53 @@
+name: Mise à jour des données
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"   # toutes les 3 heures
+  workflow_dispatch:          # lancement manuel possible (onglet Actions)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: maj-donnees
+  cancel-in-progress: false
+
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances
+        run: pip install openpyxl
+
+      - name: Télécharger les données de l'Assemblée nationale
+        run: |
+          python scripts/fetch_data.py --legislature 17
+          curl -fsSL -o liste_deputes_excel.csv \
+            "https://data.assemblee-nationale.fr/static/openData/repository/17/amo/deputes_actifs_csv_opendata/liste_deputes_excel.csv"
+
+      - name: Reconstruire data.json et l'Excel
+        run: |
+          python scripts/build_data.py \
+            --scrutins data/scrutins --acteurs data/acteurs \
+            --liste-csv liste_deputes_excel.csv \
+            --out docs --xlsx votes_deputes.xlsx
+
+      - name: Publier s'il y a du nouveau
+        run: |
+          if git diff --quiet -- docs/data.json; then
+            echo "Aucun nouveau vote : rien à publier."
+            git checkout -- votes_deputes.xlsx || true
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/data.json votes_deputes.xlsx
+            git commit -m "Mise à jour automatique des données"
+            git push
+          fi

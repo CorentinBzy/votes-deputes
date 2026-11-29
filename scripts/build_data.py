@@ -307,6 +307,15 @@ def main():
             "donneesReference": bool(acteurs) or bool(liste),
             "nomsManquants": sum(1 for d in deputes if not d["prenom"])}
     os.makedirs(args.out, exist_ok=True)
+    # Ne change la date de génération que si les données ont réellement changé (évite des mises à jour inutiles).
+    prev_path = os.path.join(args.out, "data.json")
+    if os.path.exists(prev_path):
+        try:
+            prev = loadj(prev_path)
+            if {k: v for k, v in prev.items() if k != "genere"} == {k: v for k, v in data.items() if k != "genere"}:
+                data["genere"] = prev.get("genere", data["genere"])
+        except Exception:
+            pass
     with open(os.path.join(args.out, "data.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print(f"{len(deputes)} députés, {len(out_sc)} scrutins -> {args.out}/data.json")
