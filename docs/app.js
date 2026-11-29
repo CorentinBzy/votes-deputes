@@ -3,6 +3,9 @@
 const $ = (s) => document.querySelector(s);
 const main = $("#main");
 let D, SEATS = [], SEATMODE = false, MAXSEAT = 0, ALL = false, CUR_M = "", CUR_G = "";
+let GSEL = null;      // groupes affichés dans la vue Mesure (null = tous)
+let FACES = true;     // true : têtes + noms ; false : noms seuls
+const groupOn = (gid) => !GSEL || GSEL.has(gid);
 const vt = (s, i) => { const c = s.votes[i]; return c === "." || c === undefined ? undefined : c; };
 function kindOf(s) {
   const t = s.titre.toLowerCase();
@@ -83,7 +86,7 @@ function hemicycle(votes, hlIdx) {
     if (!p || !d) return;
     const v = votes && votes[i] !== "." ? votes[i] : null;
     const c = svg("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: rad.toFixed(1),
-      class: (v ? CLS[v] : "absent") + (hlIdx === i ? " hl" : "") });
+      class: (v ? CLS[v] : "absent") + (hlIdx === i ? " hl" : "") + (groupOn(d.groupe) ? "" : " dim") });
     const t = svg("title"); t.textContent = `${full(d)} (${gcode(d)}) — ${v ? LBL[v] : "n'a pas voté"}`;
     c.append(t); s.append(c);
   };
@@ -128,19 +131,29 @@ function lazyList(title, idxs, cls, vote) {
 }
 
 /* ---------- Vues ---------- */
+function face(i) {
+  const d = D.deputes[i];
+  const known = !!d.prenom;
+  return h("a", { class: "face", href: "#d=" + d.id, title: known ? full(d) : "Ancien député (" + d.id + ")" },
+    photo(d), h("span", {}, known ? full(d) : "Ancien député"));
+}
+
 function nameList(idxs, cls, title) {
+  const shown = idxs.filter((i) => groupOn(D.deputes[i].groupe));
   const groups = new Map();
-  idxs.forEach((i) => { const g = D.deputes[i].groupe; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(i); });
+  shown.forEach((i) => { const g = D.deputes[i].groupe; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(i); });
   const order = [...groups.keys()].sort((x, y) => D.ordreGroupes.indexOf(D.groupes[x].code) - D.ordreGroupes.indexOf(D.groupes[y].code));
   const body = h("div", { class: "body" });
-  if (!idxs.length) body.append(h("div", { class: "empty-col" }, "Aucun député"));
+  if (!shown.length) body.append(h("div", { class: "empty-col" }, "Aucun député"));
   order.forEach((g) => {
     const list = groups.get(g).sort((x, y) => norm(D.deputes[x].nom).localeCompare(norm(D.deputes[y].nom)));
     body.append(h("div", { class: "gb" },
       h("h4", {}, `${D.groupes[g].code} · ${list.length}`),
-      h("ul", {}, list.map((i) => h("li", {}, h("a", { href: "#d=" + D.deputes[i].id }, full(D.deputes[i])))))));
+      FACES ? h("div", { class: "faces" }, list.map(face))
+            : h("ul", {}, list.map((i) => h("li", {}, h("a", { href: "#d=" + D.deputes[i].id }, D.deputes[i].prenom ? full(D.deputes[i]) : "Ancien député (" + D.deputes[i].id + ")"))))));
   });
-  return h("section", { class: "vcol " + cls }, h("header", {}, h("span", {}, title), h("span", {}, idxs.length)), body);
+  const total = shown.length === idxs.length ? idxs.length : `${shown.length} / ${idxs.length}`;
+  return h("section", { class: "vcol " + cls }, h("header", {}, h("span", {}, title), h("span", {}, total)), body);
 }
 
 function viewMesure(s) {
@@ -291,6 +304,29 @@ function initTheme() {
   apply();
 }
 
+function buildGroupFilter() {
+  const gids = Object.keys(D.groupes).sort((x, y) => D.ordreGroupes.indexOf(D.groupes[x].code) - D.ordreGroupes.indexOf(D.groupes[y].code));
+  const box = $("#gchips");
+  const refresh = () => {
+    box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(groupOn(b.dataset.id))));
+    if (location.hash.startsWith("#g=") || location.hash.startsWith("#d=")) return;
+    route();
+  };
+  gids.forEach((gid) => box.append(h("button", { type: "button", "data-id": gid, "aria-pressed": "true", title: D.groupes[gid].nom, onclick: () => {
+    const cur = GSEL ? new Set(GSEL) : new Set(gids);
+    if (cur.has(gid)) cur.delete(gid); else cur.add(gid);
+    GSEL = cur.size === gids.length ? null : cur;
+    refresh();
+  } }, D.groupes[gid].code)));
+  $("#g-all").addEventListener("click", () => { GSEL = null; refresh(); });
+  $("#g-none").addEventListener("click", () => { GSEL = new Set(); refresh(); });
+  document.querySelectorAll("#seg button").forEach((b) => b.addEventListener("click", () => {
+    FACES = b.dataset.view === "faces";
+    document.querySelectorAll("#seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    refresh();
+  }));
+}
+
 async function init() {
   initTheme();
   D = await (await fetch("data.json")).json();
@@ -305,6 +341,7 @@ async function init() {
   if (warn.length) { const b = $("#banner"); b.textContent = warn.join(" "); b.hidden = false; }
 
   fillMesures("");
+  buildGroupFilter();
   $("#q-mesure").addEventListener("input", (e) => fillMesures(e.target.value));
 
   $("#all").addEventListener("change", (e) => { ALL = e.target.checked; fillMesures($("#q-mesure").value); route(); });
