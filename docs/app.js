@@ -3,6 +3,15 @@
 const $ = (s) => document.querySelector(s);
 const main = $("#main");
 let D, SEATS = [], SEATMODE = false, MAXSEAT = 0, ALL = false, CUR_M = "", CUR_G = "";
+let LEG = 17, GOV = null;  // législature chargée ; gouvernement choisi (null = tous)
+const ERAS = [[14, "Hollande", "2012–2017"], [15, "Macron 1", "2017–2022"], [16, "Macron 2", "2022–2024"], [17, "Macron 2", "depuis 2024"]];
+// Gouvernements (Premiers ministres) : début, fin (null = en cours)
+const GOUVS = [
+  ["Ayrault", "2012-05-16", "2014-03-31"], ["Valls", "2014-04-01", "2016-12-05"], ["Cazeneuve", "2016-12-06", "2017-05-14"],
+  ["Philippe", "2017-05-15", "2020-07-02"], ["Castex", "2020-07-03", "2022-05-15"], ["Borne", "2022-05-16", "2024-01-08"],
+  ["Attal", "2024-01-09", "2024-09-04"], ["Barnier", "2024-09-05", "2024-12-12"], ["Bayrou", "2024-12-13", "2025-09-09"],
+  ["Lecornu", "2025-09-10", null],
+];
 let GSEL = null;      // groupes affichés dans la vue Mesure (null = tous)
 let FACES = true;     // true : têtes + noms ; false : noms seuls
 const groupOn = (gid) => !GSEL || GSEL.has(gid);
@@ -17,7 +26,8 @@ function kindOf(s) {
   return "autre";
 }
 const important = (s) => s.kind === "ensemble" || s.kind === "motion" || s.kind === "autre" || s.type === "SPS" || s.type === "MOC";
-const visible = () => D.scrutins.filter((s) => ALL || important(s));
+const inGov = (s) => !GOV || (s.date >= GOV[1] && (!GOV[2] || s.date <= GOV[2]));
+const visible = () => D.scrutins.filter((s) => inGov(s) && (ALL || important(s)));
 function autoResume(s) {
   const auteur = (s.titre.match(/\bde (M\.|Mme) ([^,]+?)(?: et | à | après | avant | au | aux | sur |,|$)/) || [])[2];
   const issue = s.sort === "adopté" ? "adopté" : "rejeté";
@@ -101,7 +111,13 @@ function hemicycle(votes, hlIdx) {
 /* ---------- Composants ---------- */
 function photo(d, vote) {
   const img = h("img", { class: "ph " + (vote ? CLS[vote] : ""), src: d.photo, alt: full(d), loading: "lazy", width: 72, height: 90 });
-  img.onerror = () => img.replaceWith(h("span", { class: "av", "aria-label": full(d) }, d.prenom ? d.prenom[0] + d.nom[0] : d.nom.replace(/^PA/, "").slice(-3)));
+  img.onerror = () => {
+    // photo de la législature absente : on tente celle de la 17e, sinon cadre blanc vide
+    if (!img.dataset.retry && /\/tribun\/(\d+)\//.test(img.src) && !/\/tribun\/17\//.test(img.src)) {
+      img.dataset.retry = "1"; img.src = img.src.replace(/\/tribun\/\d+\//, "/tribun/17/"); return;
+    }
+    img.replaceWith(h("span", { class: "av", role: "img", "aria-label": full(d) }));
+  };
   return img;
 }
 function depCard(i, vote) {
@@ -278,7 +294,7 @@ function markActive(sel, id) {
 
 function fillMesures(q) {
   const nq = norm(q);
-  const found = (nq ? D.scrutins : visible()).filter((s) => !nq || norm(s.titre).includes(nq));
+  const found = (nq ? D.scrutins.filter(inGov) : visible()).filter((s) => !nq || norm(s.titre).includes(nq));
   const ul = $("#list-mesure");
   ul.replaceChildren(...found.slice(0, 300).map((s) => h("li", {},
     h("button", { "data-id": s.id, onclick: () => go("m=" + s.id) },
@@ -307,29 +323,46 @@ function initTheme() {
 function buildGroupFilter() {
   const gids = Object.keys(D.groupes).sort((x, y) => D.ordreGroupes.indexOf(D.groupes[x].code) - D.ordreGroupes.indexOf(D.groupes[y].code));
   const box = $("#gchips");
-  const refresh = () => {
-    box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(groupOn(b.dataset.id))));
-    if (location.hash.startsWith("#g=") || location.hash.startsWith("#d=")) return;
-    route();
-  };
+  box.replaceChildren();
+  const refresh = refreshGroups;
   gids.forEach((gid) => box.append(h("button", { type: "button", "data-id": gid, "aria-pressed": "true", title: D.groupes[gid].nom, onclick: () => {
     const cur = GSEL ? new Set(GSEL) : new Set(gids);
     if (cur.has(gid)) cur.delete(gid); else cur.add(gid);
     GSEL = cur.size === gids.length ? null : cur;
     refresh();
   } }, D.groupes[gid].code)));
-  $("#g-all").addEventListener("click", () => { GSEL = null; refresh(); });
-  $("#g-none").addEventListener("click", () => { GSEL = new Set(); refresh(); });
-  document.querySelectorAll("#seg button").forEach((b) => b.addEventListener("click", () => {
-    FACES = b.dataset.view === "faces";
-    document.querySelectorAll("#seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    refresh();
-  }));
+}
+function refreshGroups() {
+  $("#gchips").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(groupOn(b.dataset.id))));
+  if (location.hash.startsWith("#g=") || location.hash.startsWith("#d=")) return;
+  route();
+}
+function buildGov() {
+  const dates = D.scrutins.map((s) => s.date).sort();
+  const lo = dates[0], hi = dates[dates.length - 1];
+  const list = GOUVS.filter(([, d, f]) => d <= hi && (!f || f >= lo));
+  const box = $("#govs");
+  const pick = (g) => { GOV = g; buildGov(); fillMesures($("#q-mesure").value); if (!location.hash.startsWith("#d=") && !location.hash.startsWith("#g=")) { CUR_M = ""; go(""); route(); } };
+  box.replaceChildren(h("span", { class: "lbl" }, "Gouvernement"),
+    h("button", { type: "button", "aria-pressed": String(!GOV), onclick: () => pick(null) }, "Tous"),
+    ...list.map((g) => h("button", { type: "button", "aria-pressed": String(GOV === g), title: `${fmtDate(g[1])} → ${g[2] ? fmtDate(g[2]) : "en cours"}`, onclick: () => pick(g) }, g[0])));
+}
+function buildEras() {
+  $("#eras").replaceChildren(...ERAS.map(([n, pres, per]) => h("button", { type: "button", "aria-pressed": String(n === LEG), onclick: () => switchLeg(n) },
+    h("b", {}, pres), h("span", {}, `${n}e législature · ${per}`))));
+}
+async function switchLeg(n) {
+  if (n === LEG && D) return;
+  try { history.replaceState(null, "", n === 17 ? location.pathname : "?l=" + n); } catch (e) {}
+  main.replaceChildren(h("p", { class: "muted", style: "padding:20px" }, "Chargement de la législature…"));
+  try { await loadLeg(n); } catch (e) { main.textContent = "Impossible de charger cette législature : " + e.message; }
 }
 
-async function init() {
-  initTheme();
-  D = await (await fetch("data.json")).json();
+async function loadLeg(n) {
+  const r = await fetch(`data/L${n}.json`);
+  if (!r.ok) throw new Error(r.status === 404 ? "ces données ne sont pas encore générées (la mise à jour automatique les ajoutera)" : "erreur " + r.status);
+  D = await r.json(); LEG = n; GSEL = null; GOV = null; CUR_M = "";
+  $("#q-mesure").value = ""; $("#q-depute").value = ""; $("#res-depute").replaceChildren();
   MAXSEAT = Math.max(0, ...D.deputes.map((d) => d.siege || 0));
   SEATMODE = D.deputes.filter((d) => d.siege).length >= D.deputes.length / 2;
   D.scrutins.forEach((s) => (s.kind = kindOf(s)));
@@ -338,18 +371,31 @@ async function init() {
   const warn = [];
   if (!D.donneesReference) warn.push("Mode démonstration : les noms et photos des députés ne sont pas encore chargés (identifiants affichés à la place) et les noms de groupes sont déduits de leur effectif.");
   else if (D.nomsManquants) warn.push(`${D.nomsManquants} anciens députés (remplacés ou démissionnaires) n'ont pas de nom dans les données chargées : leur identifiant PA… est affiché à la place.`);
-  if (warn.length) { const b = $("#banner"); b.textContent = warn.join(" "); b.hidden = false; }
-
-  fillMesures("");
-  buildGroupFilter();
-  $("#q-mesure").addEventListener("input", (e) => fillMesures(e.target.value));
-
-  $("#all").addEventListener("change", (e) => { ALL = e.target.checked; fillMesures($("#q-mesure").value); route(); });
-  const gids = Object.entries(D.groupes).sort(([, a], [, b]) => D.ordreGroupes.indexOf(a.code) - D.ordreGroupes.indexOf(b.code)).map(([id]) => id);
+  const b = $("#banner"); b.textContent = warn.join(" "); b.hidden = !warn.length;
+  buildEras(); buildGov(); buildGroupFilter(); fillMesures("");
+  const gids = Object.entries(D.groupes).sort(([, a], [, b2]) => D.ordreGroupes.indexOf(a.code) - D.ordreGroupes.indexOf(b2.code)).map(([id]) => id);
   CUR_G = gids[0];
   $("#list-groupe").replaceChildren(...gids.map((id) => h("li", {},
     h("button", { "data-id": id, onclick: () => go("g=" + id) }, h("span", { class: "t" }, D.groupes[id].nom), h("span", { class: "r" }, D.groupes[id].code)))));
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  setMode("mesure");
+  route();
+}
 
+async function init() {
+  initTheme();
+  const q = parseInt(new URLSearchParams(location.search).get("l"), 10);
+  const start = ERAS.some(([n]) => n === q) ? q : 17;
+  await loadLeg(start);
+  $("#q-mesure").addEventListener("input", (e) => fillMesures(e.target.value));
+  $("#all").addEventListener("change", (e) => { ALL = e.target.checked; fillMesures($("#q-mesure").value); route(); });
+  $("#g-all").addEventListener("click", () => { GSEL = null; refreshGroups(); });
+  $("#g-none").addEventListener("click", () => { GSEL = new Set(); refreshGroups(); });
+  document.querySelectorAll("#seg button").forEach((b) => b.addEventListener("click", () => {
+    FACES = b.dataset.view === "faces";
+    document.querySelectorAll("#seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    refreshGroups();
+  }));
   $("#q-depute").addEventListener("input", (e) => {
     const q = norm(e.target.value), ul = $("#res-depute");
     ul.replaceChildren();
@@ -357,16 +403,13 @@ async function init() {
     D.deputes.filter((d) => norm(full(d) + " " + d.id).includes(q)).slice(0, 40).forEach((d) =>
       ul.append(h("li", {}, h("button", { onclick: () => go("d=" + d.id) }, h("span", {}, full(d)), h("span", { class: "muted small" }, gcode(d))))));
   });
-
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
     const m = b.dataset.mode; setMode(m);
     if (m === "mesure") go("m=" + (CUR_M || visible()[0].id));
     if (m === "groupe") go("g=" + CUR_G);
     if (m === "depute") { main.replaceChildren(h("section", { class: "card" }, h("p", { class: "muted" }, "Tapez un nom dans le filtre de gauche."))); $("#q-depute").focus(); }
   }));
-
   window.addEventListener("hashchange", route);
-  route();
 }
-init().catch((e) => { main.textContent = "Impossible de charger data.json : " + e.message; });
+init().catch((e) => { main.textContent = "Impossible de charger les données : " + e.message; });
 })();

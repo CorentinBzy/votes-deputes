@@ -19,7 +19,7 @@ NS = {"a": "http://schemas.assemblee-nationale.fr/referentiel"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Ordre gauche -> droite de l'hémicycle (code court) + libellés/couleurs de repli.
-ORDRE = ["GDR", "LFI", "ECO", "SOC", "LIOT", "DEM", "RE", "HOR", "LR", "UDR", "RN", "NI"]
+ORDRE = ["GDR", "LFI", "ECO", "SOC", "RRDP", "LT", "LIOT", "DEM", "RE", "HOR", "UDI", "LR", "UDR", "RN", "NI"]
 GROUPES_DEFAUT = {
     "GDR": ("Gauche démocrate et républicaine", "#c0392b"),
     "LFI": ("La France insoumise", "#cc2443"),
@@ -33,6 +33,9 @@ GROUPES_DEFAUT = {
     "UDR": ("Union des droites pour la République", "#5b6c8f"),
     "RN": ("Rassemblement national", "#1f2d4d"),
     "NI": ("Non inscrits", "#8a8a8a"),
+    "RRDP": ("Radical, républicain, démocrate et progressiste", "#d98c2b"),
+    "LT": ("Libertés et territoires", "#8e7cc3"),
+    "UDI": ("Union des démocrates et indépendants", "#4ab0d9"),
 }
 # Repli quand --acteurs est absent : identifiants de groupes de la 16e législature
 # déduits de leur effectif. À VÉRIFIER (le jeu « organes » les remplace automatiquement).
@@ -51,8 +54,15 @@ def txt(el, path, default=""):
     return (n.text or "").strip() if n is not None and n.text else default
 
 
-def parse_scrutin(path):
-    root = ET.parse(path).getroot()
+def iter_scrutins(path):
+    """Un fichier peut contenir un seul scrutin (législatures 16-17) ou tous (archives 14-15) : lecture en flux."""
+    for _, el in ET.iterparse(path, events=("end",)):
+        if el.tag.split("}")[-1] == "scrutin":
+            yield el
+            el.clear()
+
+
+def parse_scrutin(root):
     type_vote = txt(root, "a:typeVote/a:codeTypeVote")
     votes = {}  # acteurRef -> (position, groupe organeRef)
     groupes = {}
@@ -165,7 +175,9 @@ def code_groupe(abrev, libelle):
     table = {"GDR": "GDR", "LFI": "LFI", "LFI-NFP": "LFI", "LFI-NUPES": "LFI", "ECOLO": "ECO", "ECO": "ECO", "ECOS": "ECO",
              "SOC": "SOC", "LIOT": "LIOT", "DEM": "DEM", "MODEM": "DEM", "RE": "RE", "EPR": "RE", "EC": "RE",
              "HOR": "HOR", "LR": "LR", "DR": "LR", "RN": "RN", "NI": "NI", "UDR": "UDR", "DROITE": "LR", "LAREM": "RE", "GDR-NUPES": "GDR", "ECOLO-NUPES": "ECO",
-             "LFI-NUPES": "LFI", "LFI-NFP": "LFI", "ECOS": "ECO", "NG": "SOC", "NUPES": "LFI"}
+             "LFI-NUPES": "LFI", "LFI-NFP": "LFI", "ECOS": "ECO", "NG": "SOC", "NUPES": "LFI",
+             "SRC": "SOC", "FI": "LFI", "UMP": "LR", "LREM": "RE", "UAI": "UDI", "UDI-I": "UDI", "UDI-AGIR": "UDI", "AGIR": "UDI",
+             "UDI-AGIR-LT": "UDI", "LT": "LT", "RRDP": "RRDP", "UDI": "UDI", "ECOLO": "ECO"}
     return table.get(s, s or "NI")
 
 
@@ -174,7 +186,8 @@ def main():
     ap.add_argument("--scrutins", required=True)
     ap.add_argument("--acteurs", nargs="+", help="un ou plusieurs dossiers AMO ; le premier a priorité, les dossiers absents sont ignorés")
     ap.add_argument("--out", default="docs")
-    ap.add_argument("--xlsx", default="votes_deputes.xlsx")
+    ap.add_argument("--xlsx", default=None, help="fichier Excel à écrire (facultatif)")
+    ap.add_argument("--name", default="data", help="nom du fichier JSON produit (sans .json)")
     ap.add_argument("--resumes", default=os.path.join(HERE, "..", "data", "resumes.json"))
     ap.add_argument("--liste-csv", help="CSV « liste des députés » (identifiant;Prénom;Nom;Région;Département;Circonscription;Profession;Groupe…)")
     ap.add_argument("--mises-au-point", action="store_true", help="appliquer les corrections de vote publiées après coup")
@@ -184,11 +197,12 @@ def main():
 
     scrutins, votes_par_scrutin = [], {}
     for p in sorted(glob.glob(os.path.join(args.scrutins, "**", "*.xml"), recursive=True)):
-        s, v = parse_scrutin(p)
-        if s["type"] not in ("SPO", "SPS", "MOC", ""):  # SPO ordinaire, SPS solennel, MOC motion de censure
-            pass
-        scrutins.append(s)
-        votes_par_scrutin[s["id"]] = v
+        for el in iter_scrutins(p):
+            s, v = parse_scrutin(el)
+            if s["id"] in votes_par_scrutin:
+                continue
+            scrutins.append(s)
+            votes_par_scrutin[s["id"]] = v
     scrutins.sort(key=lambda s: (s["date"], s["numero"]), reverse=True)  # plus récent d'abord
 
     acteurs, organes = ({}, {})
@@ -276,7 +290,7 @@ def main():
         deputes.append({
             "id": r, "nom": n, "prenom": p,
             "groupe": groupe_depute[r], "siege": place(r) if place(r) < 10**6 else None,
-            "photo": f"https://www2.assemblee-nationale.fr/static/tribun/{17 if (L or r in acteurs) else LEG}/photos/{num}.jpg",
+            "photo": f"https://www2.assemblee-nationale.fr/static/tribun/{LEG}/photos/{num}.jpg",
             "departement": (L["Département"] if L else (cm or {}).get("dep") or "") or "", "circo": (L["Numéro de circonscription"] if L else (cm or {}).get("circo") or "") or "",
             "groupeActuel": L["Groupe politique (abrégé)"] if L else "",
             "ordre": i,
@@ -316,7 +330,7 @@ def main():
             "nomsManquants": sum(1 for d in deputes if not d["prenom"])}
     os.makedirs(args.out, exist_ok=True)
     # Ne change la date de génération que si les données ont réellement changé (évite des mises à jour inutiles).
-    prev_path = os.path.join(args.out, "data.json")
+    prev_path = os.path.join(args.out, args.name + ".json")
     if os.path.exists(prev_path):
         try:
             prev = loadj(prev_path)
@@ -324,10 +338,11 @@ def main():
                 data["genere"] = prev.get("genere", data["genere"])
         except Exception:
             pass
-    with open(os.path.join(args.out, "data.json"), "w", encoding="utf-8") as f:
+    with open(prev_path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"{len(deputes)} députés, {len(out_sc)} scrutins -> {args.out}/data.json")
-    write_xlsx(args.xlsx, data)
+    print(f"{len(deputes)} députés, {len(out_sc)} scrutins -> {prev_path}")
+    if args.xlsx:
+        write_xlsx(args.xlsx, data)
 
 
 def write_xlsx(path, data):

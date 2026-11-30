@@ -1,5 +1,5 @@
 __pycache__/
 *.pyc
+data/L*/
 data/scrutins*/
-data/acteurs/
-data/acteurs2/
+data/acteurs*/

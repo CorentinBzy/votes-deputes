@@ -126,9 +126,9 @@ input[type=search]::placeholder{color:var(--muted)}
 .card h2{margin:0 0 4px;font-size:1.2rem}
 .card h3{margin:0 0 8px;font-size:1rem}
 .hd{display:flex;gap:16px;align-items:center}
-.ph,.av{width:72px;height:90px;border-radius:6px;background:var(--panel2);border:1px solid var(--line)}
+.ph,.av{width:72px;height:90px;border-radius:6px;background:var(--panel2);flex:none;border:1px solid var(--line)}
 .ph{object-fit:cover}
-.av{display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-weight:600}
+.av{display:inline-block;background:#fff}
 .hd .ph,.hd .av{width:96px;height:120px}
 .vl{list-style:none;margin:0;padding:0}
 .vl li{padding:10px 0;border-top:1px solid var(--line)}
@@ -185,3 +185,13 @@ button.lk{display:block;text-align:left;background:none;border:0;cursor:pointer;
   .top{padding:12px 14px}
 }
 .gf-h .lk{display:inline;text-decoration:underline}
+
+.era{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.eras{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.eras button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:.74rem;line-height:1.25;cursor:pointer}
+.eras button b{font-size:.85rem;color:var(--ink)}
+.eras button[aria-pressed=true]{background:var(--panel2);border-color:var(--ink);color:var(--ink)}
+.govs{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center}
+.govs .lbl{font-size:.72rem;color:var(--muted);margin-right:4px}
+.govs button{padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:.78rem;cursor:pointer}
+.govs button[aria-pressed=true]{background:var(--panel2);border-color:var(--ink);color:var(--ink)}

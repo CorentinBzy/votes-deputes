@@ -1,42 +1,51 @@
 #!/usr/bin/env python3
-"""Télécharge et décompresse les données ouvertes de l'Assemblée nationale.
-À lancer sur VOTRE ordinateur (internet normal) :
-    python3 scripts/fetch_data.py --legislature 16
-Crée data/scrutins/ (tous les scrutins XML) et data/acteurs/ (députés + groupes).
-Si une adresse a changé, retrouvez la bonne sur https://data.assemblee-nationale.fr
-(rubriques « Scrutins » et « Députés, acteurs et organes ») et passez-la avec --url-scrutins / --url-acteurs.
+"""Télécharge et décompresse les données ouvertes de l'Assemblée nationale pour une législature.
+    python3 scripts/fetch_data.py --legislature 15
+Crée data/L15/scrutins/, data/L15/acteurs/ et (si disponible) data/L15/acteurs2/.
+Les données ouvertes de scrutins commencent à la 14e législature (2012).
 """
 import argparse, io, os, urllib.request, zipfile
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--legislature", default="16")
-ap.add_argument("--url-scrutins")
-ap.add_argument("--url-acteurs")
-a = ap.parse_args()
-L = a.legislature
 base = "https://data.assemblee-nationale.fr/static/openData/repository"
-urls = {
-    "data/scrutins": a.url_scrutins or f"{base}/{L}/loi/scrutins/Scrutins.xml.zip",
-    "data/acteurs": a.url_acteurs or (
-        f"{base}/{L}/amo/tous_acteurs_mandats_organes_xi_legislature/AMO30_tous_acteurs_tous_mandats_tous_organes_historique.json.zip"
-        if L == "16" else
-        f"{base}/{L}/amo/deputes_actifs_mandats_actifs_organes_divises/AMO40_deputes_actifs_mandats_actifs_organes_divises.json.zip"),
+# législature -> (scrutins, acteurs principaux, acteurs complémentaires facultatifs)
+SOURCES = {
+    "14": (f"{base}/14/loi/scrutins/Scrutins_XIV.xml.zip",
+           f"{base}/14/amo/deputes_senateurs_ministres_legislatures_XIV/AMO20_dep_sen_min_tous_mandats_et_organes_XIV.json.zip", None),
+    "15": (f"{base}/15/loi/scrutins/Scrutins_XV.xml.zip",
+           f"{base}/15/amo/deputes_senateurs_ministres_legislature/AMO20_dep_sen_min_tous_mandats_et_organes_XV.json.zip", None),
+    "16": (f"{base}/16/loi/scrutins/Scrutins.xml.zip",
+           f"{base}/16/amo/tous_acteurs_mandats_organes_xi_legislature/AMO30_tous_acteurs_tous_mandats_tous_organes_historique.json.zip",
+           f"{base}/16/amo/deputes_senateurs_ministres_legislature/AMO20_dep_sen_min_tous_mandats_et_organes.json.zip"),
+    "17": (f"{base}/17/loi/scrutins/Scrutins.xml.zip",
+           f"{base}/17/amo/deputes_actifs_mandats_actifs_organes_divises/AMO40_deputes_actifs_mandats_actifs_organes_divises.json.zip",
+           f"{base}/17/amo/deputes_senateurs_ministres_legislature/AMO20_dep_sen_min_tous_mandats_et_organes.json.zip"),
 }
-# Source complémentaire (facultative) : tous les acteurs de la législature, anciens députés compris,
-# pour retrouver le nom de ceux qui ont quitté l'Assemblée en cours de mandat.
-optional = {
-    "data/acteurs2": f"{base}/{L}/amo/deputes_senateurs_ministres_legislature/AMO20_dep_sen_min_tous_mandats_et_organes.json.zip",
-}
-for dest, url in list(urls.items()) + list(optional.items()):
+
+
+def get(url, dest, optional=False):
     print("Téléchargement", url)
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "votes-deputes/1.0"})
-        data = urllib.request.urlopen(req, timeout=300).read()
+        data = urllib.request.urlopen(req, timeout=600).read()
         os.makedirs(dest, exist_ok=True)
         zipfile.ZipFile(io.BytesIO(data)).extractall(dest)
         print("  ->", dest)
     except Exception as e:
-        if dest in optional:
-            print("  (source facultative indisponible, ignorée :", e, ")")
-        else:
+        if not optional:
             raise
+        print("  (source facultative indisponible, ignorée :", e, ")")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--legislature", default="17")
+    ap.add_argument("--url-scrutins")
+    ap.add_argument("--url-acteurs")
+    a = ap.parse_args()
+    L = a.legislature
+    sc, ac, ac2 = SOURCES[L]
+    root = f"data/L{L}"
+    get(a.url_scrutins or sc, f"{root}/scrutins")
+    get(a.url_acteurs or ac, f"{root}/acteurs")
+    if ac2:
+        get(ac2, f"{root}/acteurs2", optional=True)

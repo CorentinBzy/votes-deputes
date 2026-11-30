@@ -15,7 +15,7 @@ concurrency:
 jobs:
   maj:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -26,28 +26,33 @@ jobs:
       - name: Installer les dépendances
         run: pip install openpyxl
 
-      - name: Télécharger les données de l'Assemblée nationale
+      - name: Télécharger et reconstruire les données (17e toujours, anciennes législatures une seule fois)
         run: |
-          python scripts/fetch_data.py --legislature 17
+          mkdir -p docs/data
           curl -fsSL -o liste_deputes_excel.csv \
-            "https://data.assemblee-nationale.fr/static/openData/repository/17/amo/deputes_actifs_csv_opendata/liste_deputes_excel.csv"
-
-      - name: Reconstruire data.json et l'Excel
-        run: |
-          python scripts/build_data.py \
-            --scrutins data/scrutins --acteurs data/acteurs data/acteurs2 \
-            --liste-csv liste_deputes_excel.csv \
-            --out docs --xlsx votes_deputes.xlsx
+            "https://data.assemblee-nationale.fr/static/openData/repository/17/amo/deputes_actifs_csv_opendata/liste_deputes_excel.csv" || true
+          for L in 17 16 15 14; do
+            if [ "$L" != "17" ] && [ -f "docs/data/L$L.json" ]; then continue; fi
+            echo "=== Législature $L ==="
+            EXTRA=""
+            if [ "$L" = "17" ] && [ -f liste_deputes_excel.csv ]; then EXTRA="--liste-csv liste_deputes_excel.csv --xlsx votes_deputes.xlsx"; fi
+            if python scripts/fetch_data.py --legislature $L; then
+              python scripts/build_data.py --scrutins data/L$L/scrutins \
+                --acteurs data/L$L/acteurs data/L$L/acteurs2 \
+                --out docs/data --name L$L $EXTRA || echo "Échec de la construction pour la législature $L"
+            else
+              echo "Échec du téléchargement pour la législature $L"
+            fi
+          done
 
       - name: Publier s'il y a du nouveau
         run: |
-          if git diff --quiet -- docs/data.json; then
+          git add docs/data votes_deputes.xlsx
+          if git diff --cached --quiet; then
             echo "Aucun nouveau vote : rien à publier."
-            git checkout -- votes_deputes.xlsx || true
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add docs/data.json votes_deputes.xlsx
             git commit -m "Mise à jour automatique des données"
             git push
           fi
