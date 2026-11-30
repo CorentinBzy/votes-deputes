@@ -55,7 +55,7 @@ button{font:inherit;color:inherit}
 
 /* ===== Mise en page ===== */
 .layout{display:grid;grid-template-columns:340px 1fr;gap:24px;padding:16px 24px 40px;align-items:start}
-.filters{position:sticky;top:88px;max-height:calc(100vh - 104px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.filters{overflow-y:auto;position:sticky;top:88px;max-height:calc(100vh - 104px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
 .tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:8px}
 .tabs button{flex:1;padding:8px 4px;background:none;border:0;border-bottom:2px solid transparent;cursor:pointer;color:var(--muted);font-size:.92rem}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
@@ -68,7 +68,7 @@ input[type=search]::placeholder{color:var(--muted)}
 .chk input{margin-top:3px}
 
 /* Listes visibles (filtres) */
-.slist,.results{list-style:none;margin:8px 0 0;padding:0;overflow:auto;min-height:120px;flex:1}
+.slist,.results{list-style:none;margin:8px 0 0;padding:0;overflow:auto;min-height:240px;flex:1}
 .slist li{border-bottom:1px solid var(--line)}
 .slist li button,.results li button{display:block;width:100%;text-align:left;padding:8px;border:0;border-left:3px solid transparent;background:none;cursor:pointer}
 .slist li button:hover,.results li button:hover{background:var(--panel2)}

@@ -349,13 +349,17 @@ function buildGov() {
 }
 function buildEras() {
   $("#eras").replaceChildren(...ERAS.map(([n, pres, per]) => h("button", { type: "button", "aria-pressed": String(n === LEG), onclick: () => switchLeg(n) },
-    h("b", {}, pres), h("span", {}, `${n}e législature · ${per}`))));
+    h("b", {}, pres), h("span", {}, `${n}e · ${per}`))));
 }
 async function switchLeg(n) {
   if (n === LEG && D) return;
   try { history.replaceState(null, "", n === 17 ? location.pathname : "?l=" + n); } catch (e) {}
   main.replaceChildren(h("p", { class: "muted", style: "padding:20px" }, "Chargement de la législature…"));
-  try { await loadLeg(n); } catch (e) { main.textContent = "Impossible de charger cette législature : " + e.message; }
+  try { await loadLeg(n); } catch (e) {
+    try { history.replaceState(null, "", LEG === 17 ? location.pathname : "?l=" + LEG); } catch (e2) {}
+    const b = $("#banner"); b.textContent = `${n}e législature : ${e.message}.`; b.hidden = false;
+    buildEras(); route();
+  }
 }
 
 async function loadLeg(n) {
