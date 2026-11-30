@@ -3,9 +3,9 @@
    Pour un nouveau thème, copiez un bloc [data-theme=…] et changez les valeurs.
    ===================================================================== */
 :root,[data-theme="eysee"]{
-  --bg:#0a1d45;        /* fond de page */
-  --panel:#122c5a;     /* panneaux, colonnes, filtres */
-  --panel2:#1a3a70;    /* survol, champs, ligne active */
+  --bg:#050f26;        /* fond de page */
+  --panel:#0b1f47;     /* panneaux, colonnes, filtres */
+  --panel2:#132d5e;    /* survol, champs, ligne active */
   --ink:#eef2f9;       /* texte principal */
   --muted:#a9b8d4;     /* texte secondaire */
   --line:#28477f;      /* filets et bordures */
@@ -44,7 +44,7 @@ button{font:inherit;color:inherit}
 .muted{color:var(--muted)} .small{font-size:.85rem}
 
 /* ===== En-tête ===== */
-.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:14px;text-decoration:none}
 .logo{flex:none;background:var(--logo-bg);border:1px solid var(--line);border-radius:6px;padding:5px 4px}
 .brand h1{margin:0;font-size:1.25rem;font-weight:600}
@@ -55,7 +55,7 @@ button{font:inherit;color:inherit}
 
 /* ===== Mise en page ===== */
 .layout{display:grid;grid-template-columns:340px 1fr;gap:24px;padding:16px 24px 40px;align-items:start}
-.filters{position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.filters{position:sticky;top:88px;max-height:calc(100vh - 104px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
 .tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:8px}
 .tabs button{flex:1;padding:8px 4px;background:none;border:0;border-bottom:2px solid transparent;cursor:pointer;color:var(--muted);font-size:.92rem}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
@@ -180,7 +180,7 @@ button.lk{display:block;text-align:left;background:none;border:0;cursor:pointer;
 @media (max-width:1100px){.vcols{grid-template-columns:1fr}.vcol .body{max-height:360px}.head{grid-template-columns:1fr}.hemi-box{max-width:320px}}
 @media (max-width:900px){
   .layout{grid-template-columns:1fr;padding:12px 14px 40px}
-  .filters{position:static;max-height:none}
+  .filters{position:static;max-height:none}.top{position:static}
   .slist{max-height:260px}
   .top{padding:12px 14px}
 }
