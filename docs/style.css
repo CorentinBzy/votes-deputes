@@ -230,3 +230,8 @@ button.lk{display:block;text-align:left;background:none;border:0;cursor:pointer;
 .grow .track{display:flex;height:18px;border-radius:5px;overflow:hidden;background:var(--panel2)}
 .grow .track i{display:block;height:100%}
 .grow .gv{grid-column:2;font-size:.82rem;color:var(--muted)}
+@media (max-width:800px){
+  .ghead .result>*:nth-child(n+3){display:none}
+  .ghead .note2{margin:4px 0 0;font-size:.78rem}
+  .gcharts{margin:12px 0 16px}
+}
