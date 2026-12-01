@@ -226,7 +226,7 @@ function viewGroupe(gid, limit = 30) {
   const g = D.groupes[gid];
   const members = D.deputes.map((d, i) => [d, i]).filter(([d]) => d.groupe === gid).map(([, i]) => i);
   const cols = { v: [], d: [] };
-  let win = 0, lose = 0, abst = 0;
+  let win = 0, lose = 0, abst = 0, nP = 0, nC = 0;
   visible().forEach((s) => {
     const n = { p: 0, c: 0, a: 0 };
     members.forEach((i) => { const v = vt(s, i); if (v) n[v]++; });
@@ -234,6 +234,7 @@ function viewGroupe(gid, limit = 30) {
     if (!tot) return;
     const pos = n.p >= n.c && n.p >= n.a ? "p" : n.c >= n.a ? "c" : "a";
     const adopte = s.sort === "adopté";
+    if (pos === "p") nP++; else if (pos === "c") nC++;
     if (pos === "a") { abst++; return; }  // abstention : ni victoire ni défaite
     const res = (pos === "p") === adopte ? "victoire" : "défaite";
     if (res === "victoire") win++; else lose++;
@@ -250,6 +251,21 @@ function viewGroupe(gid, limit = 30) {
     return h("section", { class: "vcol " + cls }, h("header", {}, h("span", {}, title), h("span", {}, list.length)),
       h("div", { class: "body" }, list.length ? ul : h("div", { class: "empty-col" }, "Aucun vote"), more));
   };
+  const pct = (v, t) => (t ? Math.round((v / t) * 100) : 0) + " %";
+  const bar = (title, segs) => {
+    const t = segs.reduce((x, [, v]) => x + v, 0);
+    return h("div", { class: "gbar" }, h("h3", {}, title),
+      h("div", { class: "track", role: "img", "aria-label": segs.map(([l, v]) => `${l} : ${v}`).join(", ") },
+        ...segs.filter(([, v]) => v).map(([l, v, c]) => h("i", { style: `width:${(v / t) * 100}%;background:var(${c})`, title: `${l} : ${v}` }))),
+      h("ul", { class: "key" }, ...segs.map(([l, v, c]) => h("li", {}, h("i", { style: `background:var(${c})` }), h("b", {}, v), ` ${l} (${pct(v, t)})`))));
+  };
+  const charts = (win + lose + abst)
+    ? h("section", { class: "gcharts" },
+        bar("Le groupe obtient-il gain de cause ?", [["victoires", win, "--win"], ["défaites", lose, "--lose"], ["abstentions", abst, "--abst"]]),
+        bar("Comment vote le groupe ?", [["pour", nP, "--pour"], ["contre", nC, "--contre"], ["abstention", abst, "--abst"]]))
+    : h("p", { class: "muted" }, "Aucun vote du groupe sur cette période.");
+  const detail = h("details", { class: "gdetail" }, h("summary", {}, "Voir le détail des victoires et défaites"),
+    h("div", { class: "vcols two" }, col("v", "pour", "Victoires"), col("d", "contre", "Défaites")));
   const memb = h("section", { class: "membres" }, h("h3", {}, `Membres du groupe (${members.length})`),
     h("ul", {}, members.slice().sort((x, y) => norm(D.deputes[x].nom).localeCompare(norm(D.deputes[y].nom)))
       .map((i) => h("li", {}, h("a", { href: "#d=" + D.deputes[i].id }, full(D.deputes[i]))))));
@@ -260,8 +276,7 @@ function viewGroupe(gid, limit = 30) {
         h("span", { class: "n" }, `${win} victoires`), h("span", { class: "n" }, `${lose} défaites`), h("span", { class: "n small" }, `${abst} abstentions (non comptées)`),
         h("span", { class: "n small" }, ALL ? "sur tous les scrutins" : "sur les votes importants")),
       h("p", { class: "note2" }, "Position du groupe = vote de la majorité de ses membres. Victoire : le groupe a voté pour un texte adopté ou contre un texte rejeté ; défaite : l'inverse.")),
-    h("div", { class: "vcols two" }, col("v", "pour", "Victoires"), col("d", "contre", "Défaites")),
-    memb);
+    charts, detail, memb);
 }
 
 /* ---------- Navigation & filtres ---------- */

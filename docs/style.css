@@ -13,12 +13,14 @@
   --hemi-bg:#122c5a;   /* fond de l'hémicycle */
   --seat-none:#ffffff; /* siège : n'a pas voté */
   --seat-gap:#2c4b82;  /* emplacement sans député */
+  --win:#2fa36b; --lose:#e08a2e;
   --seat-stroke:none;  /* contour des sièges blancs (utile sur fond clair) */
   --logo-bg:#06152f;
   --radius:8px; --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   color-scheme:dark;
 }
 [data-theme="clair"]{
+  --win:#1c8a56; --lose:#c26a10;
   --bg:#f3f4f6; --panel:#ffffff; --panel2:#eceff4; --ink:#14181f; --muted:#4b5563; --line:#c9ced8;
   --pour:#1451c9; --contre:#c8281d; --abst:#6b7280;
   --hemi-bg:#ffffff; --seat-none:#ffffff; --seat-stroke:#6b7686; --seat-gap:#e5e8ee; --logo-bg:#14284b;
@@ -207,3 +209,16 @@ button.lk{display:block;text-align:left;background:none;border:0;cursor:pointer;
   .top .sub{display:none}
   .credits{display:block;padding:16px 14px 28px;color:var(--muted);font-size:.78rem;text-align:center;border-top:1px solid var(--line)}
 }
+
+.gcharts{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:18px 0 22px;max-width:980px}
+.gbar h3{margin:0 0 8px;font-size:.95rem;font-weight:600}
+.gbar .track{display:flex;height:26px;border-radius:6px;overflow:hidden;background:var(--panel2)}
+.gbar .track i{display:block;height:100%}
+.gbar .track i+i{border-left:2px solid var(--bg)}
+.gbar .key{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.88rem}
+.gbar .key li{display:flex;align-items:center;gap:6px}
+.gbar .key i{display:inline-block;width:11px;height:11px;border-radius:3px}
+.gdetail{margin:6px 0 22px}
+.gdetail>summary{cursor:pointer;color:var(--muted);font-size:.9rem;padding:6px 0}
+.gdetail[open]>summary{margin-bottom:10px}
+@media (max-width:800px){.gcharts{grid-template-columns:1fr;gap:20px}}
