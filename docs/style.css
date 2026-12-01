@@ -222,3 +222,11 @@ button.lk{display:block;text-align:left;background:none;border:0;cursor:pointer;
 .gdetail>summary{cursor:pointer;color:var(--muted);font-size:.9rem;padding:6px 0}
 .gdetail[open]>summary{margin-bottom:10px}
 @media (max-width:800px){.gcharts{grid-template-columns:1fr;gap:20px}}
+
+.gcharts.one{display:block;max-width:760px}
+.gcharts.one h3{margin:0 0 10px;font-size:.95rem;font-weight:600}
+.grow{display:grid;grid-template-columns:90px 1fr;gap:4px 12px;align-items:center;margin-bottom:10px}
+.grow .gn{font-weight:600}
+.grow .track{display:flex;height:18px;border-radius:5px;overflow:hidden;background:var(--panel2)}
+.grow .track i{display:block;height:100%}
+.grow .gv{grid-column:2;font-size:.82rem;color:var(--muted)}

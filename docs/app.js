@@ -3,7 +3,7 @@
 const $ = (s) => document.querySelector(s);
 const main = $("#main");
 let D, SEATS = [], SEATMODE = false, MAXSEAT = 0, ALL = false, CUR_M = "", CUR_G = "";
-let LEG = 17, GOV = null;  // législature chargée ; gouvernement choisi (null = tous)
+let LEG = 17, GOV = [];  // législature chargée ; gouvernements choisis (liste vide = tous)
 const ERAS = [[14, "Hollande", "2012–2017"], [15, "Macron 1", "2017–2022"], [16, "Macron 2", "2022–2024"], [17, "Macron 2", "depuis 2024"]];
 // Gouvernements (Premiers ministres) : début, fin (null = en cours)
 const GOUVS = [
@@ -26,7 +26,8 @@ function kindOf(s) {
   return "autre";
 }
 const important = (s) => s.kind === "ensemble" || s.kind === "motion" || s.kind === "autre" || s.type === "SPS" || s.type === "MOC";
-const inGov = (s) => !GOV || (s.date >= GOV[1] && (!GOV[2] || s.date <= GOV[2]));
+const inGov = (s) => !GOV.length || GOV.some((g) => s.date >= g[1] && (!g[2] || s.date <= g[2]));
+const periodLabel = () => (GOV.length ? "gouvernement" + (GOV.length > 1 ? "s " : " ") + GOV.map((g) => g[0]).join(", ") : "toute la législature");
 const visible = () => D.scrutins.filter((s) => inGov(s) && (ALL || important(s)));
 function autoResume(s) {
   const auteur = (s.titre.match(/\bde (M\.|Mme) ([^,]+?)(?: et | à | après | avant | au | aux | sur |,|$)/) || [])[2];
@@ -264,6 +265,26 @@ function viewGroupe(gid, limit = 30) {
         bar("Le groupe obtient-il gain de cause ?", [["victoires", win, "--win"], ["défaites", lose, "--lose"], ["abstentions", abst, "--abst"]]),
         bar("Comment vote le groupe ?", [["pour", nP, "--pour"], ["contre", nC, "--contre"], ["abstention", abst, "--abst"]]))
     : h("p", { class: "muted" }, "Aucun vote du groupe sur cette période.");
+  const perGov = (g) => {
+    let w = 0, l = 0, ab = 0;
+    D.scrutins.filter((s) => (ALL || important(s)) && s.date >= g[1] && (!g[2] || s.date <= g[2])).forEach((s) => {
+      const c = { p: 0, c: 0, a: 0 };
+      members.forEach((i) => { const v = vt(s, i); if (v) c[v]++; });
+      if (!(c.p + c.c + c.a)) return;
+      const pos = c.p >= c.c && c.p >= c.a ? "p" : c.c >= c.a ? "c" : "a";
+      if (pos === "a") ab++; else if ((pos === "p") === (s.sort === "adopté")) w++; else l++;
+    });
+    return [g[0], w, l, ab];
+  };
+  const byGov = GOV.length > 1
+    ? h("section", { class: "gcharts one" }, h("h3", {}, "Gain de cause, gouvernement par gouvernement"),
+        ...GOV.slice().sort((x, y) => x[1].localeCompare(y[1])).map(perGov).map(([nm, w, l, ab]) => {
+          const t = w + l + ab || 1;
+          return h("div", { class: "grow" }, h("span", { class: "gn" }, nm),
+            h("div", { class: "track" }, ...[[w, "--win"], [l, "--lose"], [ab, "--abst"]].filter(([v]) => v).map(([v, c]) => h("i", { style: `width:${(v / t) * 100}%;background:var(${c})` }))),
+            h("span", { class: "gv" }, `${w} victoires · ${l} défaites · ${ab} abst.`));
+        }))
+    : null;
   const detail = h("details", { class: "gdetail" }, h("summary", {}, "Voir le détail des victoires et défaites"),
     h("div", { class: "vcols two" }, col("v", "pour", "Victoires"), col("d", "contre", "Défaites")));
   const memb = h("section", { class: "membres" }, h("h3", {}, `Membres du groupe (${members.length})`),
@@ -274,9 +295,9 @@ function viewGroupe(gid, limit = 30) {
       h("p", { class: "result" }, h("strong", {}, `${g.code}`),
         h("span", { class: "n" }, `${members.length} députés`),
         h("span", { class: "n" }, `${win} victoires`), h("span", { class: "n" }, `${lose} défaites`), h("span", { class: "n small" }, `${abst} abstentions (non comptées)`),
-        h("span", { class: "n small" }, ALL ? "sur tous les scrutins" : "sur les votes importants")),
+        h("span", { class: "n small" }, (ALL ? "tous les scrutins" : "votes importants") + " · " + periodLabel())),
       h("p", { class: "note2" }, "Position du groupe = vote de la majorité de ses membres. Victoire : le groupe a voté pour un texte adopté ou contre un texte rejeté ; défaite : l'inverse.")),
-    charts, detail, memb);
+    charts, byGov, detail, memb);
 }
 
 /* ---------- Navigation & filtres ---------- */
@@ -294,6 +315,7 @@ function route() {
     setMode("groupe"); CUR_G = v; markActive("#list-groupe", v); return viewGroupe(v);
   }
   const s = D.scrutins.find((x) => x.id === v) || visible()[0];
+  if (!s) { setMode("mesure"); return main.replaceChildren(h("p", { class: "muted", style: "padding:20px" }, "Aucun scrutin pour cette sélection.")); }
   setMode("mesure"); CUR_M = s.id; markActive("#list-mesure", s.id); viewMesure(s);
 }
 
@@ -357,10 +379,18 @@ function buildGov() {
   const lo = dates[0], hi = dates[dates.length - 1];
   const list = GOUVS.filter(([, d, f]) => d <= hi && (!f || f >= lo));
   const box = $("#govs");
-  const pick = (g) => { GOV = g; buildGov(); fillMesures($("#q-mesure").value); if (!location.hash.startsWith("#d=") && !location.hash.startsWith("#g=")) { CUR_M = ""; go(""); route(); } };
+  const pick = (g) => {
+    if (g === null) GOV = []; else GOV = GOV.includes(g) ? GOV.filter((x) => x !== g) : [...GOV, g];
+    buildGov(); fillMesures($("#q-mesure").value);
+    const hs = location.hash, cur = D.scrutins.find((s) => s.id === CUR_M);
+    if (!hs.startsWith("#d=") && !hs.startsWith("#g=") && !(cur && inGov(cur))) {
+      CUR_M = ""; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    }
+    route();
+  };
   box.replaceChildren(h("span", { class: "lbl" }, "Gouvernement"),
-    h("button", { type: "button", "aria-pressed": String(!GOV), onclick: () => pick(null) }, "Tous"),
-    ...list.map((g) => h("button", { type: "button", "aria-pressed": String(GOV === g), title: `${fmtDate(g[1])} → ${g[2] ? fmtDate(g[2]) : "en cours"}`, onclick: () => pick(g) }, g[0])));
+    h("button", { type: "button", "aria-pressed": String(!GOV.length), onclick: () => pick(null) }, "Tous"),
+    ...list.map((g) => h("button", { type: "button", "aria-pressed": String(GOV.includes(g)), title: `${fmtDate(g[1])} → ${g[2] ? fmtDate(g[2]) : "en cours"}`, onclick: () => pick(g) }, g[0])));
 }
 function buildEras() {
   $("#eras").replaceChildren(...ERAS.map(([n, pres, per]) => h("button", { type: "button", "aria-pressed": String(n === LEG), onclick: () => switchLeg(n) },
@@ -380,7 +410,7 @@ async function switchLeg(n) {
 async function loadLeg(n) {
   const r = await fetch(`data/L${n}.json`);
   if (!r.ok) throw new Error(r.status === 404 ? "ces données ne sont pas encore générées (la mise à jour automatique les ajoutera)" : "erreur " + r.status);
-  D = await r.json(); LEG = n; GSEL = null; GOV = null; CUR_M = "";
+  D = await r.json(); LEG = n; GSEL = null; GOV = []; CUR_M = "";
   $("#q-mesure").value = ""; $("#q-depute").value = ""; $("#res-depute").replaceChildren();
   MAXSEAT = Math.max(0, ...D.deputes.map((d) => d.siege || 0));
   SEATMODE = D.deputes.filter((d) => d.siege).length >= D.deputes.length / 2;
@@ -425,7 +455,7 @@ async function init() {
   });
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
     const m = b.dataset.mode; setMode(m);
-    if (m === "mesure") go("m=" + (CUR_M || visible()[0].id));
+    if (m === "mesure") { const f = visible()[0]; if (f) go("m=" + (CUR_M || f.id)); }
     if (m === "groupe") go("g=" + CUR_G);
     if (m === "depute") { main.replaceChildren(h("section", { class: "card" }, h("p", { class: "muted" }, "Tapez un nom dans le filtre de gauche."))); $("#q-depute").focus(); }
   }));
