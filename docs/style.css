@@ -19,9 +19,9 @@
   color-scheme:dark;
 }
 [data-theme="clair"]{
-  --bg:#e8ecf3; --panel:#f7f9fc; --panel2:#e3e9f3; --ink:#16233c; --muted:#56637c; --line:#cdd6e6;
-  --pour:#1f5fe0; --contre:#d92d20; --abst:#7a8494;
-  --hemi-bg:#f7f9fc; --seat-none:#ffffff; --seat-stroke:#9aa7bf; --seat-gap:#e3e8f1; --logo-bg:#1f3a63;
+  --bg:#f3f4f6; --panel:#ffffff; --panel2:#eceff4; --ink:#14181f; --muted:#4b5563; --line:#c9ced8;
+  --pour:#1451c9; --contre:#c8281d; --abst:#6b7280;
+  --hemi-bg:#ffffff; --seat-none:#ffffff; --seat-stroke:#6b7686; --seat-gap:#e5e8ee; --logo-bg:#14284b;
   color-scheme:light;
 }
 [data-theme="graphite"]{
@@ -195,3 +195,9 @@ button.lk{display:block;text-align:left;background:none;border:0;cursor:pointer;
 .govs .lbl{font-size:.72rem;color:var(--muted);margin-right:4px}
 .govs button{padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:.78rem;cursor:pointer}
 .govs button[aria-pressed=true]{background:var(--panel2);border-color:var(--ink);color:var(--ink)}
+
+[data-theme="clair"] body{font-size:16.5px}
+[data-theme="clair"] .top{background:#fff;border-bottom:1px solid var(--line)}
+[data-theme="clair"] .filters,[data-theme="clair"] .vcol,[data-theme="clair"] .card{box-shadow:0 1px 2px rgba(20,24,31,.08)}
+[data-theme="clair"] .slist li button.on,[data-theme="clair"] .eras button[aria-pressed=true],[data-theme="clair"] .govs button[aria-pressed=true],
+[data-theme="clair"] .gchips button[aria-pressed=true],[data-theme="clair"] .seg button[aria-pressed=true]{background:#e4ecfb;border-color:#1451c9;color:#0d2d6b}

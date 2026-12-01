@@ -44,6 +44,13 @@ jobs:
               echo "Échec du téléchargement pour la législature $L"
             fi
           done
+          # Diagnostic : si la 14e n'a pas pu être construite, on garde un extrait du fichier pour l'analyser
+          if [ ! -f docs/data/L14.json ]; then
+            F=$(find data/L14/scrutins -type f 2>/dev/null | head -1)
+            { echo "fichier: $F"; ls -la data/L14/scrutins 2>&1 | head -20; [ -n "$F" ] && head -c 6000 "$F"; } > docs/data/diag14.txt 2>&1 || true
+          else
+            rm -f docs/data/diag14.txt
+          fi
 
       - name: Publier s'il y a du nouveau
         run: |

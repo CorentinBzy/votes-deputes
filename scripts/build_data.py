@@ -19,7 +19,7 @@ NS = {"a": "http://schemas.assemblee-nationale.fr/referentiel"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Ordre gauche -> droite de l'hémicycle (code court) + libellés/couleurs de repli.
-ORDRE = ["GDR", "LFI", "ECO", "SOC", "RRDP", "LT", "LIOT", "DEM", "RE", "HOR", "UDI", "LR", "UDR", "RN", "NI"]
+ORDRE = ["GDR", "LFI", "ECO", "SOC", "RRDP", "LT", "LIOT", "DEM", "RE", "HOR", "AGIRENS", "LC", "UDI", "LR", "UDR", "RN", "NI"]
 GROUPES_DEFAUT = {
     "GDR": ("Gauche démocrate et républicaine", "#c0392b"),
     "LFI": ("La France insoumise", "#cc2443"),
@@ -33,6 +33,8 @@ GROUPES_DEFAUT = {
     "UDR": ("Union des droites pour la République", "#5b6c8f"),
     "RN": ("Rassemblement national", "#1f2d4d"),
     "NI": ("Non inscrits", "#8a8a8a"),
+    "AGIRENS": ("Agir ensemble", "#4f9bd9"),
+    "LC": ("Les Constructifs", "#6fa8dc"),
     "RRDP": ("Radical, républicain, démocrate et progressiste", "#d98c2b"),
     "LT": ("Libertés et territoires", "#8e7cc3"),
     "UDI": ("Union des démocrates et indépendants", "#4ab0d9"),
@@ -50,7 +52,7 @@ CODE_POS = {"pours": "pour", "contres": "contre", "abstentions": "abstention", "
 
 
 def txt(el, path, default=""):
-    n = el.find(path, NS)
+    n = el.find(path)
     return (n.text or "").strip() if n is not None and n.text else default
 
 
@@ -63,48 +65,48 @@ def iter_scrutins(path):
 
 
 def parse_scrutin(root):
-    type_vote = txt(root, "a:typeVote/a:codeTypeVote")
+    type_vote = txt(root, "{*}typeVote/{*}codeTypeVote")
     votes = {}  # acteurRef -> (position, groupe organeRef)
     groupes = {}
-    for g in root.findall(".//a:ventilationVotes/a:organe/a:groupes/a:groupe", NS):
-        oid = txt(g, "a:organeRef")
-        groupes[oid] = {"membres": int(txt(g, "a:nombreMembresGroupe", "0") or 0),
-                        "position": txt(g, "a:vote/a:positionMajoritaire")}
-        nom = g.find("a:vote/a:decompteNominatif", NS)
+    for g in root.findall(".//{*}ventilationVotes/{*}organe/{*}groupes/{*}groupe"):
+        oid = txt(g, "{*}organeRef")
+        groupes[oid] = {"membres": int(txt(g, "{*}nombreMembresGroupe", "0") or 0),
+                        "position": txt(g, "{*}vote/{*}positionMajoritaire")}
+        nom = g.find("{*}vote/{*}decompteNominatif")
         if nom is None:
             continue
         for pos in POSITIONS:
-            blk = nom.find("a:" + pos, NS)
+            blk = nom.find("{*}" + pos)
             if blk is None:
                 continue
-            for v in blk.findall("a:votant", NS):
-                ref = txt(v, "a:acteurRef")
+            for v in blk.findall("{*}votant"):
+                ref = txt(v, "{*}acteurRef")
                 if ref:
                     votes[ref] = (CODE_POS[pos], oid)
     # Mises au point : corrections publiées après le vote, elles priment.
-    mp = root.find("a:miseAuPoint", NS)
+    mp = root.find("{*}miseAuPoint")
     if mp is not None and APPLIQUER_MAP:
         for pos in POSITIONS:
-            blk = mp.find("a:" + pos, NS)
+            blk = mp.find("{*}" + pos)
             if blk is None:
                 continue
-            for v in blk.findall("a:votant", NS):
-                ref = txt(v, "a:acteurRef")
+            for v in blk.findall("{*}votant"):
+                ref = txt(v, "{*}acteurRef")
                 if ref:
                     old_grp = votes.get(ref, (None, ""))[1]
                     votes[ref] = (CODE_POS[pos], old_grp)
-    dec = root.find("a:syntheseVote/a:decompte", NS)
-    synth = {k: int(txt(dec, "a:" + k, "0") or 0) for k in
+    dec = root.find("{*}syntheseVote/{*}decompte")
+    synth = {k: int(txt(dec, "{*}" + k, "0") or 0) for k in
              ("votants", "suffragesExprimes", "nonVotants", "pour", "contre", "abstentions")} if dec is not None else {}
     return {
-        "id": txt(root, "a:uid"),
-        "numero": int(txt(root, "a:numero", "0") or 0),
-        "date": txt(root, "a:dateScrutin"),
-        "legislature": txt(root, "a:legislature"),
+        "id": txt(root, "{*}uid"),
+        "numero": int(txt(root, "{*}numero", "0") or 0),
+        "date": txt(root, "{*}dateScrutin"),
+        "legislature": txt(root, "{*}legislature"),
         "type": type_vote,
-        "sort": txt(root, "a:sort/a:code"),
-        "titre": re.sub(r"\s+", " ", txt(root, "a:titre")),
-        "demandeur": re.sub(r"\s+", " ", txt(root, "a:demandeur/a:texte")),
+        "sort": txt(root, "{*}sort/{*}code"),
+        "titre": re.sub(r"\s+", " ", txt(root, "{*}titre")),
+        "demandeur": re.sub(r"\s+", " ", txt(root, "{*}demandeur/{*}texte")),
         "synthese": synth,
         "groupes": groupes,
     }, votes
@@ -203,6 +205,9 @@ def main():
                 continue
             scrutins.append(s)
             votes_par_scrutin[s["id"]] = v
+    scrutins = [s for s in scrutins if s["id"]]
+    if not scrutins:
+        raise SystemExit("Aucun scrutin lisible dans " + args.scrutins + " : format inattendu, rien n'est écrit.")
     scrutins.sort(key=lambda s: (s["date"], s["numero"]), reverse=True)  # plus récent d'abord
 
     acteurs, organes = ({}, {})
