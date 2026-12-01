@@ -372,6 +372,7 @@ async function loadLeg(n) {
   D.scrutins.forEach((s) => (s.kind = kindOf(s)));
   SEATS = layout(SEATMODE ? MAXSEAT : D.deputes.length);
   $("#meta").textContent = `${D.legislature}e législature · ${D.scrutins.length} scrutins publics · ${D.deputes.length} députés · données du ${D.genere}`;
+  $("#credits").textContent = "Scrutins publics de l'Assemblée nationale · " + $("#meta").textContent;
   const warn = [];
   if (!D.donneesReference) warn.push("Mode démonstration : les noms et photos des députés ne sont pas encore chargés (identifiants affichés à la place) et les noms de groupes sont déduits de leur effectif.");
   else if (D.nomsManquants) warn.push(`${D.nomsManquants} anciens députés (remplacés ou démissionnaires) n'ont pas de nom dans les données chargées : leur identifiant PA… est affiché à la place.`);
