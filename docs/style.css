@@ -235,3 +235,8 @@ button.lk{display:block;text-align:left;background:none;border:0;cursor:pointer;
   .ghead .note2{margin:4px 0 0;font-size:.78rem}
   .gcharts{margin:12px 0 16px}
 }
+
+/* Bouton pour revenir au menu « Mes applis » */
+.homebtn{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);color:inherit;text-decoration:none}
+.homebtn:hover{border-color:currentColor}
+.top .brand{margin-right:auto}
